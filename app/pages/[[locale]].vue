@@ -285,6 +285,8 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
+      <SectionDirectory :locale="locale" />
+
       <section
         id="principle"
         class="section container principles"

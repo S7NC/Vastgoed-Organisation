@@ -1,3 +1,5 @@
+import { siteRoutes, specificationDownloads } from "./app/data/site-routes";
+
 export default defineNuxtConfig({
   compatibilityDate: "2025-11-01",
   devtools: { enabled: false },
@@ -21,6 +23,6 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
-    prerender: { routes: ["/", "/en", "/fr", "/de", "/contact", "/en/contact", "/fr/contact", "/de/contact"] },
+    prerender: { routes: [...siteRoutes, ...specificationDownloads, "/sitemap.xml"] },
   },
 });

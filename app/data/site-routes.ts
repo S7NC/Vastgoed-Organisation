@@ -1,0 +1,10 @@
+import { locales } from "./content";
+import { sections } from "./sections";
+
+export const siteRoutes = locales.flatMap(({ code }) => {
+  const prefix = code === "nl" ? "" : `/${code}`;
+  return [prefix || "/", `${prefix}/contact`, ...sections.map(section => `${prefix}/${section.slug}`),
+    `${prefix}/specification`, ...["multilingual", "location-media", "compatibility"].map(topic => `${prefix}/specification/${topic}`)];
+});
+
+export const specificationDownloads = ["fields.schema.json", "registry.json", "examples.json"].map(file => `/specification/${file}`);
