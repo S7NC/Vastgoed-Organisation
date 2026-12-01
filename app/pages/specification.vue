@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { content, locales } from "~/data/content";
 import { sectionLinks, sectionPath } from "~/data/sections";
-import { categories, exampleEvent, fields, selectDescription, sources, specVersion, subtypes, type Category } from "~/data/property-spec";
+import { sources } from "~/data/property-spec";
+import { publicationCategories as categories, publicationVersion as specVersion, publicationSubtypes as subtypes, applicableFields, type PublicationCategory as Category } from "~/data/publication-fields";
+import { jurisdictionCodes, regulatorySources, type Jurisdiction } from "~/data/publication-rules";
+import { samplePublication } from "~/data/publication-spec";
+import { selectPresentation, toEventTemplate } from "~/data/publication-codec";
 
-definePageMeta({ path: "/:locale(nl|en|fr|de)?/specification/:topic(fields|multilingual|location-media|compatibility)?" });
+definePageMeta({ path: "/:locale(nl|en|fr|de)?/specification/:topic(fields|publication|multilingual|location-media|compatibility)?" });
 const route = useRoute();
 const locale = computed(() => locales.find(item => item.code === route.params.locale)?.code ?? "nl");
 const t = computed(() => content[locale.value]);
 const topic = computed(() => String(route.params.topic || "fields"));
 const topics = [
   { slug: "fields", label: "Property fields", title: "Different properties. One open foundation." },
+  { slug: "publication", label: "Client publication contract", title: "One model. Four rule sets." },
   { slug: "multilingual", label: "Multilingual content", title: "One listing. Every language." },
   { slug: "location-media", label: "Location & media", title: "Place the property. Show the details." },
   { slug: "compatibility", label: "Compatibility", title: "Extend the listing. Keep the standard." },
@@ -29,6 +34,7 @@ useSeoMeta({ description: "An optional NIP-99 property profile: field requiremen
 
 const category = ref<Category>("residential");
 const transaction = ref<"sale" | "rent">("sale");
+const jurisdiction = ref<Jurisdiction>("BE-VLG");
 const search = ref("");
 const extended = ref(true);
 const currency = ref("EUR");
@@ -39,14 +45,17 @@ const ready = ref(false);
 onMounted(() => { ready.value = true; });
 watch(transaction, value => { amount.value = value === "rent" ? "1500" : "395000"; });
 const event = computed(() => {
-  const result = exampleEvent(category.value, transaction.value, extended.value);
-  result.tags = result.tags.map(tag => tag[0] === "price" ? ["price", amount.value, currency.value, ...(transaction.value === "rent" ? ["month"] : [])] : tag);
+  const draft = samplePublication(jurisdiction.value, category.value, transaction.value);
+  draft.price = { amount: amount.value, currency: currency.value, ...(transaction.value === "rent" ? { frequency: "month" } : {}) };
+  const result = toEventTemplate(draft);
+  if (!extended.value) result.tags = result.tags.filter(tag => !tag[0]?.startsWith("vastgoed"));
   return result;
 });
 const json = computed(() => JSON.stringify(event.value, null, 2));
-const displayDescription = computed(() => selectDescription(event.value, readerLanguage.value));
-const actualLanguage = computed(() => displayDescription.value === event.value.content ? "en" : event.value.tags.find(tag => tag[0] === "vastgoed-i18n" && tag[4] === displayDescription.value)?.[1]);
-const visibleFields = computed(() => fields.filter(field => (!field.categories || field.categories.includes(category.value)) && (!field.transaction || field.transaction === transaction.value) && `${field.key} ${field.label} ${field.group}`.toLowerCase().includes(search.value.toLowerCase())));
+const presentation = computed(() => selectPresentation(event.value, readerLanguage.value));
+const displayDescription = computed(() => presentation.value.description);
+const actualLanguage = computed(() => presentation.value.language);
+const visibleFields = computed(() => applicableFields({ category: category.value, transaction: transaction.value, jurisdiction: jurisdiction.value }).filter(field => `${field.key} ${field.label} ${field.group}`.toLowerCase().includes(search.value.toLowerCase())));
 const groups = computed(() => [...new Set(visibleFields.value.map(field => field.group))]);
 async function copyJson() {
   try { await navigator.clipboard.writeText(json.value); copied.value = "JSON copied"; }
@@ -81,10 +90,10 @@ async function copyJson() {
           <p class="draft-notice">Independent draft proposal, not an accepted NIP or a claim of tested production interoperability. Ordinary NIP-99 listings remain valid without these extensions.</p>
         </header>
         <div class="spec-downloads">
-          <a href="/specification/property-profile.md" download>Full specification .md <SiteIcon name="diagonal" /></a>
-          <a href="/specification/registry.json" download>Field registry .json <SiteIcon name="diagonal" /></a>
-          <a href="/specification/fields.schema.json" download>Field schema .json <SiteIcon name="diagonal" /></a>
-          <a href="/specification/examples.json" download>8 event templates .json <SiteIcon name="diagonal" /></a>
+          <a href="/specification/client-publication.md" download>Client specification .md <SiteIcon name="diagonal" /></a>
+          <a href="/specification/publication.json" download>Fields + rules + sources .json <SiteIcon name="diagonal" /></a>
+          <a href="/specification/publication.schema.json" download>Authoring schema .json <SiteIcon name="diagonal" /></a>
+          <a href="/specification/publication-examples.json" download>48 scoped examples .json <SiteIcon name="diagonal" /></a>
         </div>
 
         <template v-if="topic === 'fields'">
@@ -96,9 +105,11 @@ async function copyJson() {
             </div>
             <fieldset class="spec-controls" :disabled="!ready">
               <label>Transaction<select v-model="transaction"><option value="sale">For sale</option><option value="rent">For rent</option></select></label>
+              <label>Jurisdiction<select v-model="jurisdiction"><option v-for="code in jurisdictionCodes" :key="code">{{ code }}</option></select></label>
               <label>Find an input<input v-model="search" type="search" placeholder="Energy, floor, zoning…" /></label>
             </fieldset>
-            <p class="small-note">Subtype examples: {{ subtypes[category].join(', ') }}. Open vocabulary: unknown subtypes must survive reads and unrelated edits. New-build projects, standalone parking and complex mixed-use offers need a future scope decision; this draft does not claim exhaustive portal parity.</p>
+            <p class="small-note">Subtype examples: {{ subtypes[category].join(', ') }}. Unknown subtypes must survive reads and unrelated edits. Project/portfolio scope and mixed-use offers have explicit components; each component keeps its own functions and certificates.</p>
+            <NuxtLink :to="pathFor(locale, 'publication')" class="text-link">Explore sourced publication checks<SiteIcon name="arrow" /></NuxtLink>
           </section>
           <section class="spec-section" aria-labelledby="base-title">
             <p class="eyebrow">02 / Standard first</p><h2 id="base-title">Do not hide the basics in custom fields.</h2>
@@ -117,12 +128,23 @@ async function copyJson() {
               <summary>{{ group }}<span>{{ visibleFields.filter(field => field.group === group).length }} inputs</span></summary>
               <article v-for="field in visibleFields.filter(field => field.group === group)" :key="field.key" class="field-row">
                 <div><h3>{{ field.label }}</h3><code>{{ field.key }}</code></div>
-                <div><span class="field-type">{{ field.type }}{{ field.repeat ? ' · repeatable' : '' }}</span><p v-if="field.unit">Unit: {{ field.unit }}</p><p v-if="field.options">{{ field.options.join(' / ') }}</p><p>{{ field.requirement || 'Optional publishing input. Omit unknown values.' }}</p><a v-if="field.evidence !== 'proposal'" :href="`#source-${field.evidence}`">Observed concept: {{ field.evidence === 'funda' ? 'Funda in Business' : 'Immoweb examples' }}</a><span v-else class="small-note">Proposed field / mapping; not verified portal parity.</span></div>
+                <div><span class="field-type">{{ field.type }}{{ field.repeat ? ' · repeatable' : '' }} · {{ field.scope }}</span><p v-if="field.unit">Unit: {{ field.unit }}</p><p v-if="field.options">{{ field.options.join(' / ') }}</p><p>{{ field.requirement || 'Optional unless a conditional publication rule requires it. Omit unknown values.' }}</p><p>Wire example: <code>{{ JSON.stringify(['vastgoed', field.key, Array.isArray(field.example) ? field.example[0] : field.example]) }}</code></p><a v-for="sourceId in field.sourceIds" :key="sourceId" :href="`#source-${sourceId}`">Source: {{ sourceId }}</a><span v-if="!field.sourceIds?.length" class="small-note">Proposed field / mapping; not proof of a mandatory portal input.</span></div>
               </article>
             </details>
-            <p class="draft-notice">The downloadable JSON Schema validates normalized extension field values only, not signatures, complete NIP-99 events, every publishing condition, or legal compliance. Unknown fields are allowed for forward compatibility. See the normative document for cross-field and jurisdiction rules.</p>
+            <p class="draft-notice">The 0.2 authoring schema uses exact string values and must be combined with the conditional rule evaluator. It does not validate signatures, authenticity, every local obligation, or rendered advertising. The original 0.1 normalized-field schema remains available separately.</p>
           </section>
         </template>
+
+        <section v-if="topic === 'publication'" class="spec-section prose">
+          <p class="eyebrow">Unified BE + NL / client contract</p><h2>Generate the form. Explain every requirement.</h2>
+          <p>One registry defines shared property inputs. Four jurisdiction packs describe selected verified duties, their conditions, sources and stage. An advertised requirement is not the same as a document needed at signing: Dutch WWS calculations are contract-stage checks; Flemish flood disclosures depend on the transaction and actual lease duration.</p>
+          <fieldset class="spec-controls" :disabled="!ready">
+            <label>Publication jurisdiction<select v-model="jurisdiction"><option v-for="code in jurisdictionCodes" :key="code">{{ code }}</option></select></label>
+            <label>Publication category<select v-model="category"><option v-for="item in categories" :key="item">{{ item }}</option></select></label>
+            <label>Publication transaction<select v-model="transaction"><option value="sale">Sale</option><option value="rent">Rent</option></select></label>
+          </fieldset>
+          <PublicationRequirements :jurisdiction="jurisdiction" :category="category" :transaction="transaction" />
+        </section>
 
         <section v-if="topic === 'multilingual'" class="spec-section prose">
           <p class="eyebrow">01 / Languages are content, not identities</p><h2>Keep one property address.</h2>
@@ -132,6 +154,7 @@ async function copyJson() {
 ["vastgoed-i18n", "fr-BE", "Maison à Genk", "Un exemple", "## Description\n\nUne maison avec jardin."]</code></pre>
           <h3>Reader selection</h3><ol><li>Match the requested BCP 47 language tag, case-insensitively.</li><li>Otherwise match its base language: prefer a bare-language translation, then the default if it shares that base, then the first eligible translation in tag order.</li><li>Otherwise show the default-language standard content, unchanged. Always label the actual selected language.</li></ol>
           <p>Each translation is a complete five-element tag: tag name, language, title, summary and Markdown. Empty summary is allowed; title and description are not. No same-language duplicate of the default text. Conflicting translations must be reported and skipped, not silently chosen.</p>
+          <p>The reference <code>selectPresentation()</code> returns the selected title, summary and description together, with actual language, fallback reason and diagnostics. Clients must not mix a Dutch title with a French description or translate shared price/measurement facts independently.</p>
           <h3>Publisher workflow</h3><p>Choose an original/default language. Add any number of optional translations. When the original changes, the editor must ask the publisher to review translations before republishing; remove unreviewed alternate texts from the new version rather than presenting them as current. This draft has no automatic translation service or wire-level translation-review metadata.</p>
           <p>Localize prose, not machine field names, currencies, numeric notation or property identity. Clearly label machine translations in the publishing experience, and require human review of price, legal terms and measurements.</p>
         </section>
@@ -157,6 +180,8 @@ async function copyJson() {
           <p class="eyebrow">01 / Additive, not a replacement</p><h2>The compatibility contract.</h2>
           <ol><li>Keep <code>kind:30402</code>, stable author and <code>d</code> on updates. Verify original event IDs/signatures before normalization.</li><li>Keep standard Markdown and NIP-99 tags useful without understanding any Vastgoed tag.</li><li>Retain raw signed events unchanged. Editing creates a new signed event, not a mutation of the old one.</li><li>Preserve unknown tags, extra tag elements, repeated values and future enum values during unrelated edits. Start from the original tags, not a whitelist model.</li><li>Do not interpret missing values as false or zero. Report conflicting singleton tags instead of first-wins or last-wins guesses.</li><li>Apply profile publishing requirements only to new profile output, never reject historical ordinary listings just for lacking extensions.</li></ol>
           <p><code>30403</code> is NIP-99's draft/inactive kind, but changing kind changes the address. It does not replace or remove the old <code>30402</code> event. Public drafts are not private storage; withdrawal and deletion need an explicit lifecycle workflow.</p>
+          <h3>Explicit versioning, no silent upgrade</h3><p>The 0.1 registry, schema, examples and document remain unchanged. Version 0.2 adds publication context and scoped component tags, but preserves established tag meanings. The 0.2 authoring validator is not an acceptance filter for historical or ordinary NIP-99 events. Retain the original signed event and re-sign explicit edits; draft serialization is not a lossless imported-event editor.</p>
+          <p><a href="/specification/property-profile.md">Original 0.1 document</a> · <a href="/specification/registry.json">Original registry</a> · <a href="/specification/fields.schema.json">Original schema</a> · <a href="/specification/examples.json">Original examples</a></p>
           <h2>Money without semantic surprises.</h2>
           <pre><code>["price", "46000", "EUR", "year"]
 ["vastgoed", "price_basis", "total"]
@@ -172,6 +197,7 @@ async function copyJson() {
           <fieldset class="spec-controls" :disabled="!ready">
             <label>Property<select v-model="category"><option v-for="item in categories" :key="item">{{ item }}</option></select></label>
             <label>Offer<select v-model="transaction"><option value="sale">Sale</option><option value="rent">Rent / month</option></select></label>
+            <label>Example jurisdiction<select v-model="jurisdiction"><option v-for="code in jurisdictionCodes" :key="code">{{ code }}</option></select></label>
             <label>Amount<input v-model="amount" inputmode="decimal" pattern="[0-9]+(\.[0-9]+)?" /></label>
             <label>Currency<select v-model="currency"><option>EUR</option><option>USD</option><option>GBP</option></select></label>
           </fieldset>
@@ -182,14 +208,14 @@ async function copyJson() {
           <pre class="event-json"><code>{{ json }}</code></pre>
           <div class="fallback-preview">
             <label>Preferred reader language<select v-model="readerLanguage" :disabled="!ready"><option value="nl-BE">Nederlands (BE)</option><option value="fr-BE">Français (BE)</option><option value="fr-CA">Français (CA), base-language fallback</option><option value="en">English</option><option value="de">Deutsch, default fallback</option></select></label>
-            <h3>Selected description (Markdown source)</h3><p data-testid="actual-language">Actual language: {{ actualLanguage }}</p><pre data-testid="selected-description" :lang="actualLanguage">{{ displayDescription }}</pre>
+            <h3>Selected listing presentation</h3><p data-testid="actual-language">Actual language: {{ actualLanguage || 'unresolved (standard fallback)' }} · {{ presentation.fallback }}</p><h4 :lang="actualLanguage">{{ presentation.title }}</h4><p :lang="actualLanguage">{{ presentation.summary }}</p><pre data-testid="selected-description" :lang="actualLanguage">{{ displayDescription }}</pre>
             <p>With extensions disabled, all readers fall back to standard English content. Ordinary NIP-99 clients always see the standard title, description, total price and images, regardless of this preview's language selector.</p>
           </div>
         </section>
         <section class="spec-section sources" aria-labelledby="sources-title">
           <p class="eyebrow">Research / checked 1 December 2026</p><h2 id="sources-title">Evidence, not assumed parity.</h2>
           <p>Public examples informed the input inventory. Private publishing forms and every listing subtype have not been audited. Zimmo coverage is outstanding, not silently marked complete. Proposed mappings are our design, not portal APIs.</p>
-          <article v-for="source in sources" :id="`source-${source.id}`" :key="source.id"><a :href="source.url">{{ source.label }}<SiteIcon name="diagonal" /></a><p>{{ source.note }}</p></article>
+          <article v-for="source in [...regulatorySources, ...sources]" :id="`source-${source.id}`" :key="source.id"><a :href="source.url">{{ source.label }}<SiteIcon name="diagonal" /></a><p>{{ source.note }}</p></article>
           <p class="draft-notice">Legal disclosure obligations vary by region, transaction and property. This registry is not legal advice. Verify current official rules and publisher input/export documentation before claiming production compliance or complete Zimmo / Immoweb / Funda parity.</p>
         </section>
       </main>

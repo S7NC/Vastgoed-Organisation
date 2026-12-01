@@ -41,11 +41,16 @@ The price-change interaction is local only: it does not connect to a relay, sign
 
 Each educational section has its own localized route, linked from the home-page directory. Existing home-page anchors and demos remain available.
 
-`/specification` and its `multilingual`, `location-media`, and `compatibility` chapters document the independent **0.1.0-draft** optional NIP-99 extension proposal for Vastgoed.net. This is not an accepted NIP or a publishing implementation.
+`/specification` and its `publication`, `multilingual`, `location-media`, and `compatibility` chapters document the independent **0.2.0-draft** optional NIP-99 publication contract for Belgium and the Netherlands. This is not an accepted NIP, a publishing service, or legal certification.
 
-- Normative proposal: `public/specification/property-profile.md`, downloadable at `/specification/property-profile.md`.
-- Shared field registry, source notes, schema, examples and description selection: `app/data/property-spec.ts`.
-- Read-only downloads: `/specification/registry.json`, `/specification/fields.schema.json`, `/specification/examples.json`. All are prerendered for static hosting.
-- The schema validates normalized extension field values, not signed events, all cross-field publishing rules or legal compliance.
+- Client specification: `public/specification/client-publication.md`, downloadable at `/specification/client-publication.md`.
+- Unified machine-readable contract: `/specification/publication.json`; includes the field catalogue, applicability, input controls, wire mappings, 34 staged rules, 16 official sources, and explicit coverage gaps for `BE-VLG`, `BE-BRU`, `BE-WAL`, and `NL`.
+- Authoring schema: `/specification/publication.schema.json`. Decimal, integer and boolean facts are **strings**; repeatable facts are string arrays. Run the separate rule/range evaluator as well as schema validation.
+- Fictional examples: `/specification/publication-examples.json`, containing 48 jurisdiction/category/transaction drafts, unsigned templates and diagnostics. Samples deliberately need review; never publish them as real offers.
+- Reference source modules: `app/data/publication-fields.ts`, `publication-rules.ts`, `publication-validation.ts`, `publication-codec.ts`, `publication-types.ts`, and `publication-spec.ts`. These are source functions, not a released npm SDK.
+- `selectPresentation()` returns title, summary, description, actual language and fallback diagnostics as one bundle. `applyFactEdits()` edits known root facts without stripping unrelated raw tags; full draft regeneration is not a lossless imported-event editor.
+- Original **0.1.0-draft** document, registry, normalized schema and eight examples remain unchanged at `/specification/property-profile.md`, `/specification/registry.json`, `/specification/fields.schema.json`, and `/specification/examples.json`. No silent event migration.
+- All downloads and chapter routes are prerendered for static hosting. Tests compile the new JSON Schema using Ajv 2020-12 and verify all sample shapes, conditional rules, exact arithmetic, translation fallback, editing preservation and responsive UI.
+- Rules distinguish advertisement, pre-contract, contract, transaction and review stages. Unknown applicability is a review, not a pass. WWS calculations are contract-stage; Flemish flood rules distinguish ordinary and over-nine-year leases. Legal compliance always remains `not-certified`.
 - Research distinguishes public-listing observations from proposed inputs. Zimmo blocked automated access; private publishing forms were not audited. Do not claim exhaustive portal parity.
 - Event templates are unsigned, illustrative and contain no real offers. Validate and sign through the Vastgoed.net client before any production publication.
