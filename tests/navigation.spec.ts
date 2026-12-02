@@ -4,6 +4,23 @@ import { sections } from "../app/data/sections";
 const pages = ["/en", "/en/agents", "/en/specification/publication", "/en/examples", "/en/contact"];
 const chapters = ["", "/publication", "/multilingual", "/location-media", "/compatibility"];
 
+test("shared header matches vastgoed.net logo positioning and row height", async ({ page }) => {
+  for (const width of [320, 375, 600, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/en/examples");
+    const header = await page.locator(".shared-header").boundingBox();
+    const logo = await page.locator(".sh-brand .brand").boundingBox();
+    const symbol = await page.locator(".sh-brand svg").boundingBox();
+    expect(header!.height).toBe(81);
+    expect(logo!.x).toBe(width <= 600 ? 16 : Math.max(32, (width - 1664) / 2));
+    expect(logo!.y + logo!.height / 2).toBe(40);
+    expect(symbol!.width).toBe(30);
+    expect(symbol!.height).toBe(34);
+    expect(await page.locator(".sh-brand .brand").evaluate(el => getComputedStyle(el).fontSize)).toBe(width <= 390 ? "23px" : width <= 600 ? "25px" : "28px");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test("every page family exposes direct destinations and all learning/specification pages", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const path of pages) {

@@ -169,22 +169,23 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .site-header.shared-header {
-  --sh-height: 88px;
+  --sh-height: 81px;
   height: var(--sh-height);
   color: var(--ink);
   background: var(--paper);
 }
 .sh-inner {
-  width: 100%;
-  max-width: 1600px;
+  width: min(1664px, calc(100% - 64px));
   height: 100%;
   margin-inline: auto;
-  padding-inline: clamp(20px, 3vw, 48px);
   display: flex;
   align-items: center;
   gap: 24px;
 }
 .sh-brand { display: flex; flex-shrink: 0; }
+.sh-brand :deep(.brand) { gap: 9px; font-size: 28px; font-weight: 700; letter-spacing: -.065em; }
+.sh-brand :deep(.brand svg) { width: 30px; height: 34px; }
+.sh-brand :deep(.brand-suffix) { font-weight: 400; }
 .sh-desktop, .sh-tools, .sh-specification { display: flex; align-items: center; }
 .sh-desktop { margin-left: auto; gap: clamp(8px, 1.1vw, 20px); }
 .sh-tools { gap: 16px; }
@@ -243,7 +244,6 @@ onBeforeUnmount(() => {
 .mobile-toggle.sh-mobile-toggle { display: none; width: 44px; height: 44px; padding: 10px; background: transparent; }
 .sh-mobile-panel { display: none; }
 @media (max-width: 1100px) {
-  .site-header.shared-header { --sh-height: 76px; }
   .sh-desktop { display: none; }
   .sh-tools { margin-left: auto; }
   .mobile-toggle.sh-mobile-toggle { display: grid; place-items: center; }
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
     background: var(--paper);
     border-bottom: 1px solid var(--line);
     box-shadow: 0 20px 30px #22392e14;
-    padding: 16px clamp(20px, 3vw, 48px) max(24px, env(safe-area-inset-bottom));
+    padding: 16px max(32px, calc((100% - 1664px) / 2)) max(24px, env(safe-area-inset-bottom));
   }
   .sh-mobile-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
   .sh-mobile-core a { justify-content: space-between; font-weight: 600; }
@@ -268,12 +268,16 @@ onBeforeUnmount(() => {
   .sh-mobile-destination .sh-cta { width: fit-content; background: var(--lime); }
 }
 @media (max-width: 600px) {
-  .site-header.shared-header { --sh-height: 72px; }
-  .sh-inner { gap: 12px; }
+  .sh-inner { width: calc(100% - 32px); gap: 12px; }
+  .sh-brand :deep(.brand) { font-size: 25px; }
   .sh-tools { gap: 4px; }
   .sh-desktop-cta { display: none; }
   .sh-mobile-nav { grid-template-columns: 1fr; gap: 16px; }
   .sh-mobile-group { border-top: 1px solid var(--line); padding-top: 10px; }
   .sh-language-trigger { gap: 5px; }
+  .sh-mobile-panel { padding-inline: 16px; }
+}
+@media (max-width: 390px) {
+  .sh-brand :deep(.brand) { font-size: 23px; }
 }
 </style>
