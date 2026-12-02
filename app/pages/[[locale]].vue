@@ -501,6 +501,7 @@ onBeforeUnmount(() => {
             <h2>{{ t.developers.title }}</h2>
             <p>{{ t.developers.description }}</p>
             <div class="developer-links">
+              <NuxtLink :to="`${locale === 'nl' ? '' : `/${locale}`}/examples`"><span lang="en">Explore eight listing examples</span><SiteIcon name="arrow" /></NuxtLink>
               <a
                 href="https://github.com/nostr-protocol/nips/blob/master/01.md"
                 target="_blank"

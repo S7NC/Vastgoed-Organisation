@@ -3,6 +3,7 @@ import { content, locales } from "~/data/content";
 import { listingExamples } from "~/data/listing-examples";
 import { clientFields, publicationCategories, publicationSubtypes, type PublicationCategory } from "~/data/publication-fields";
 import { toEventTemplate } from "~/data/publication-codec";
+import { evaluateCondition } from "~/data/publication-validation";
 import type { Condition, Facts } from "~/data/publication-types";
 
 definePageMeta({ path: "/:locale(nl|en|fr|de)?/examples" });
@@ -20,6 +21,8 @@ const selectedIndex = computed(() => listingExamples.indexOf(selected.value) + 1
 const jsonMode = ref<"authoring" | "event">("authoring");
 const json = computed(() => JSON.stringify(jsonMode.value === "authoring" ? draft.value : toEventTemplate(draft.value), null, 2));
 const notice = ref("");
+const ready = ref(false);
+onMounted(() => { ready.value = true; });
 const catalogueCategory = ref<PublicationCategory>("residential");
 const catalogueSubtype = ref("");
 const fieldRegistry = new Map(clientFields.map(field => [field.key, field]));
@@ -33,14 +36,20 @@ function factGroups(facts: Facts) {
     const field = fieldRegistry.get(key);
     const group = field?.group ?? "Other details";
     const rows = groups.get(group) ?? [];
-    rows.push({ key, label: field?.label ?? formatLabel(key), values: Array.isArray(value) ? value : [value], unit: field?.unit?.replaceAll("listing currency", draft.value.price?.currency ?? "listing currency").replaceAll("same currency as price", draft.value.price?.currency ?? "same currency as price") });
+    let unit = field?.unit?.replaceAll("listing currency", draft.value.price?.currency ?? "listing currency").replaceAll("same currency as price", draft.value.price?.currency ?? "same currency as price")
+      .replaceAll("charges_frequency", String(draft.value.facts.charges_frequency ?? "unspecified charge period"))
+      .replaceAll("leasehold_frequency", String(draft.value.facts.leasehold_frequency ?? "unspecified ground-rent period"));
+    if (key === "rate_amount" && draft.value.price?.frequency) unit += ` / ${draft.value.price.frequency}`;
+    if (["service_charges", "association_fees"].includes(key)) unit += ` / ${draft.value.facts.charges_frequency ?? "unspecified charge period"}`;
+    rows.push({ key, label: field?.label ?? formatLabel(key), values: Array.isArray(value) ? value : [value], unit });
     groups.set(group, rows);
   }
   return [...groups].map(([label, rows]) => ({ label, rows }));
 }
 const facts = computed(() => factGroups(draft.value.facts));
 const metadata = computed(() => Object.entries(draft.value).filter(([key]) => !["title", "summary", "description", "location", "price", "facts", "images", "translations", "components"].includes(key)));
-const catalogueFields = computed(() => clientFields.filter(field => field.categories?.includes(catalogueCategory.value) || (field.key === "subtype" || field.key === "condition")));
+const catalogueFields = computed(() => clientFields.filter(field => (field.categories?.includes(catalogueCategory.value) || field.key === "subtype" || field.key === "condition")
+  && (!catalogueSubtype.value || !field.appliesWhen || evaluateCondition(field.appliesWhen, { category: catalogueCategory.value, subtype: catalogueSubtype.value }) !== false)));
 const matchingExamples = computed(() => listingExamples.filter(item => item.draft.facts.category === catalogueCategory.value && item.draft.facts.subtype === catalogueSubtype.value));
 watch(catalogueCategory, () => { catalogueSubtype.value = ""; });
 watch([() => selected.value.id, jsonMode], () => { notice.value = ""; });
@@ -122,15 +131,15 @@ useSeoMeta({ description: "Eight fictional property listings. Explore sale and r
       <section class="collection" aria-labelledby="collection-title">
         <div class="section-topline"><p id="collection-title" class="eyebrow">01 / Choose a starting point</p><p>Fictional data. Real field mappings.</p></div>
         <div class="collection-controls">
-          <fieldset class="transaction-control"><legend>Transaction</legend>
+          <fieldset class="transaction-control" :disabled="!ready"><legend>Transaction</legend>
             <button v-for="transaction in ['sale', 'rent']" :key="transaction" :aria-pressed="draft.facts.transaction === transaction" @click="selectCombination(String(draft.facts.category), transaction)">{{ transaction === 'sale' ? 'For sale' : 'For rent' }}</button>
           </fieldset>
-          <fieldset class="category-control"><legend>Property category</legend>
+          <fieldset class="category-control" :disabled="!ready"><legend>Property category</legend>
             <button v-for="category in publicationCategories" :key="category" :aria-pressed="draft.facts.category === category" @click="selectCombination(category, String(draft.facts.transaction))">{{ categoryLabels[category] ?? formatLabel(category) }}</button>
           </fieldset>
         </div>
         <div class="example-grid" aria-label="All eight curated examples">
-          <button v-for="(example, index) in listingExamples" :key="example.id" class="example-card" :class="{ 'is-selected': selected.id === example.id }" :aria-pressed="selected.id === example.id" aria-controls="selected-workspace" @click="selectExample(example.id)">
+          <button v-for="(example, index) in listingExamples" :key="example.id" :disabled="!ready" class="example-card" :class="{ 'is-selected': selected.id === example.id }" :aria-pressed="selected.id === example.id" aria-controls="selected-workspace" @click="selectExample(example.id)">
             <span class="card-top"><span>{{ String(index + 1).padStart(2, '0') }}</span><span>{{ example.draft.facts.transaction === 'rent' ? 'For rent' : 'For sale' }}</span><span class="selection-dot" aria-hidden="true" /></span>
             <span class="card-label">{{ example.label }}</span>
             <span class="card-subtype">{{ formatLabel(String(example.draft.facts.subtype ?? example.draft.facts.category)) }} <span aria-hidden="true">↗</span></span>
@@ -167,11 +176,11 @@ useSeoMeta({ description: "Eight fictional property listings. Explore sale and r
           <aside class="json-panel" aria-labelledby="json-title">
             <div class="json-heading"><p id="json-title" class="eyebrow">The source / JSON</p><span>Unsigned</span></div>
             <div class="json-tabs" role="tablist" aria-label="JSON representation" @keydown="navigateJsonTabs">
-              <button id="authoring-tab" role="tab" :aria-selected="jsonMode === 'authoring'" :tabindex="jsonMode === 'authoring' ? 0 : -1" aria-controls="json-output" @click="jsonMode = 'authoring'"><span>Authoring object</span></button>
-              <button id="event-tab" role="tab" :aria-selected="jsonMode === 'event'" :tabindex="jsonMode === 'event' ? 0 : -1" aria-controls="json-output" @click="jsonMode = 'event'"><span>Unsigned event</span></button>
+              <button id="authoring-tab" :disabled="!ready" role="tab" :aria-selected="jsonMode === 'authoring'" :tabindex="jsonMode === 'authoring' ? 0 : -1" aria-controls="json-output" @click="jsonMode = 'authoring'"><span>Authoring object</span></button>
+              <button id="event-tab" :disabled="!ready" role="tab" :aria-selected="jsonMode === 'event'" :tabindex="jsonMode === 'event' ? 0 : -1" aria-controls="json-output" @click="jsonMode = 'event'"><span>Unsigned event</span></button>
             </div>
             <p class="json-explanation">{{ jsonMode === 'authoring' ? 'The typed publication draft. Facts remain exact strings; omitted values are not invented.' : 'Generated by toEventTemplate(). A signer must supply created_at, pubkey, id and sig before publication.' }}</p>
-            <div class="json-actions"><button @click="copyJson">Copy JSON <SiteIcon name="copy" /></button><button @click="downloadSelected">Download selected <SiteIcon name="diagonal" /></button></div>
+            <div class="json-actions"><button :disabled="!ready" @click="copyJson">Copy JSON <SiteIcon name="copy" /></button><button :disabled="!ready" @click="downloadSelected">Download selected <SiteIcon name="diagonal" /></button></div>
             <p class="copy-status" role="status" aria-live="polite">{{ notice }}</p>
             <pre id="json-output" role="tabpanel" :aria-labelledby="jsonMode === 'authoring' ? 'authoring-tab' : 'event-tab'" tabindex="0"><code>{{ json }}</code></pre>
             <p class="json-footnote">Same draft as the preview. No signature, no relay submission, no external image requests.</p>
@@ -182,7 +191,7 @@ useSeoMeta({ description: "Eight fictional property listings. Explore sale and r
       <section class="subtype-section" aria-labelledby="subtype-title">
         <div class="catalogue-intro"><p class="eyebrow">03 / Beyond the collection</p><h2 id="subtype-title">Eight examples.<br />A much wider vocabulary.</h2><p>A houseboat is not a warehouse. A building plot is not a woodland. Browse the registry's subtype vocabulary without mistaking it for a catalogue of fully worked examples.</p><NuxtLink :to="`${prefix}/specification`" class="text-link">Read the field specification <SiteIcon name="arrow" /></NuxtLink></div>
         <div class="catalogue-browser">
-          <label for="catalogue-category">Browse category</label><select id="catalogue-category" v-model="catalogueCategory"><option v-for="category in publicationCategories" :key="category" :value="category">{{ categoryLabels[category] ?? formatLabel(category) }}</option></select>
+          <label for="catalogue-category">Browse category</label><select id="catalogue-category" v-model="catalogueCategory" :disabled="!ready"><option v-for="category in publicationCategories" :key="category" :value="category">{{ categoryLabels[category] ?? formatLabel(category) }}</option></select>
           <p class="vocabulary-count">{{ publicationSubtypes[catalogueCategory].length }} suggested subtypes / open vocabulary</p>
           <div class="subtype-chips" aria-label="Suggested subtypes"><button v-for="subtype in publicationSubtypes[catalogueCategory]" :key="subtype" :aria-pressed="catalogueSubtype === subtype" @click="catalogueSubtype = catalogueSubtype === subtype ? '' : subtype">{{ formatLabel(subtype) }}</button></div>
           <div v-if="catalogueSubtype" class="subtype-result" role="status"><p><strong>{{ formatLabel(catalogueSubtype) }}</strong></p><template v-if="matchingExamples.length"><p>Curated examples for this subtype:</p><button v-for="example in matchingExamples" :key="example.id" @click="selectExample(example.id)">{{ example.label }} <span aria-hidden="true">↗</span></button></template><p v-else>No curated example for this subtype. The vocabulary supports more property types than these eight drafts demonstrate.</p></div>

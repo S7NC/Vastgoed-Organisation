@@ -12,7 +12,7 @@ Status: independent, optional NIP-99 extension and client-authoring draft. This 
 
 MUST, MUST NOT, SHOULD, SHOULD NOT and MAY specify requirements for clients claiming this version, not additional obligations for every Nostr client. SHOULD permits a deliberate, documented exception. Legal descriptions below explain the selected catalogue and its limits; the cited law and applicable official guidance remain authoritative.
 
-This specification unifies sale and rental authoring for residential, commercial, industrial, plot, parking and mixed-use offers in the four jurisdictions. It covers public listing data, input collection, validation, presentation and safe editing. It does not implement a conveyancing system, certificate authentication, complete lease drafting, cadastral verification, cryptographic signing, or a full legal expert system.
+This specification unifies sale and rental authoring under four primary categories: `land`, `residential`, `commercial` and `industrial`, in the four jurisdictions. Land includes parking and garages as subtypes. Physically mixed-use offers choose one primary category and retain actual secondary functions in `building_use` and scoped components; there is no `mixed-use` authoring category. It covers public listing data, input collection, validation, presentation and safe editing. It does not implement a conveyancing system, certificate authentication, complete lease drafting, cadastral verification, cryptographic signing, or a full legal expert system.
 
 Clients MUST distinguish:
 
@@ -31,7 +31,8 @@ The following live downloads are generated from the repository sources, not manu
 | --- | --- |
 | [publication.json](/specification/publication.json) | Complete 0.2 registry: standard inputs, every field, groups, types, units, options, repeatability, scope, applicability, controls, profile-required flags, rule IDs, condition AST, rules, official and observational sources, coverage gaps and implementation paths. |
 | [publication.schema.json](/specification/publication.schema.json) | JSON Schema 2020-12 for the complete exact-string authoring draft, not a signed Nostr event. |
-| [publication-examples.json](/specification/publication-examples.json) | 48 fictional drafts, unsigned templates and assessments: four jurisdictions times six categories times sale/rent. They are illustrative drafts, not 48 legally passing or publishable offers. Deliberate unresolved assessments, placeholder certificate references and review diagnostics remain. |
+| [publication-examples.json](/specification/publication-examples.json) | 32 fictional drafts, unsigned templates and assessments: four jurisdictions times four categories times sale/rent. They are illustrative drafts, not 32 legally passing or publishable offers. Deliberate unresolved assessments, placeholder certificate references and review diagnostics remain. |
+| [listing-examples.json](/specification/listing-examples.json) | Eight curated fictional drafts, unsigned templates and assessments, one sale and one rental per primary category. The [/examples](/examples) UI presents this separate collection and an open subtype browser; see Section 5.2. |
 | [client-publication.md](/specification/client-publication.md) | This normative client contract. |
 
 The complete machine field list is the `fields` array in `publication.json`. Clients MUST use that versioned list rather than treat the grouped controls in Section 7 as an exhaustive hand-copied registry. Generate field-reference views and downloadable client documentation directly from it. Persist the version used for an assessment and detect registry changes; a stable URL alone does not pin content forever.
@@ -47,6 +48,8 @@ Prior **0.1.0-draft** resources remain separate and unchanged:
 
 Existing 0.1 keys retain their meanings. New categories, components and stricter 0.2 authoring requirements do not retrospectively invalidate older signed events. Clients MUST NOT silently upgrade a schema declaration, rewrite an old event, or apply the 0.2 authoring validator as an acceptance test for all historical events. Migration requires a separate reviewed draft and a new signature. Unknown versions remain available through generic display with unsupported-validation diagnostics.
 
+The four-category taxonomy is a revision of unreleased 0.2 authoring, not a historical enum migration. Clients MUST NOT silently map historical `plot`, `parking` or `mixed-use` category values to current enums. Preserve their original values and version for reading; any new-authoring conversion requires explicit review of primary category, subtype, actual functions and component scope. `app/data/property-spec.ts` and all 0.1 resources remain unchanged.
+
 ## 3. Standard Listing And Wire Contract
 
 Published active offers use `kind: 30402`. Standard `title`, optional `summary` and Markdown `content` MUST provide a useful default-language listing, including what is offered and by whom. `content` MUST NOT be a JSON object, binary payload or translation map. Extension-aware and ordinary NIP-99 readers share the same default listing.
@@ -61,7 +64,7 @@ All tag elements are strings. New publishers MUST emit these exact extension sha
 [
   ["vastgoed-schema", "0.2.0-draft"],
   ["vastgoed-language", "en"],
-  ["vastgoed", "category", "mixed-use"],
+  ["vastgoed", "category", "residential"],
   ["vastgoed", "transaction", "sale"],
   ["vastgoed", "country", "BE"],
   ["vastgoed", "jurisdiction", "BE-VLG"],
@@ -116,7 +119,7 @@ A scalar fact MUST be a string; a registered repeatable fact MUST be a nonempty 
 | Date | Real Gregorian `YYYY-MM-DD`, four-digit nonzero year, with valid calendar day. `2024-02-29` is valid; `2025-02-29` is not. |
 | URL | Absolute HTTPS without credentials; safe syntax is not permission to fetch it. |
 
-Registered ranges MUST be enforced exactly. Numeric facts default to minimum zero except latitude `-90`, longitude `-180` and floor `-100`; latitude and longitude have maxima `90` and `180`. Integers remain integers. Units are implicit in the registry and MUST NOT be appended to values: m2, m, kg/m2, kg, kVA, kW, months and jurisdiction-specific energy units are distinct.
+Registered ranges MUST be enforced exactly. Numeric facts default to minimum zero except latitude `-90`, longitude `-180`, floor `-100`, and `temperature_min`/`temperature_max` `-273.15`; latitude and longitude have maxima `90` and `180`. Temperatures are exact decimal strings in `degC`, including negative values. When both bounds are supplied, `temperature_min` MUST be less than or equal to `temperature_max`; `"-24"` to `"-18"` is valid, the reversed range is not. Integers remain integers. Units are implicit in the registry and MUST NOT be appended to values: m2, m, kg/m2, kg, kVA, kW, degC, months and jurisdiction-specific energy units are distinct.
 
 Clients MUST NOT merge living, usable, lettable, gross, habitable or plot area. `measurement_standard` SHOULD identify the source/method; Brussels habitable area is not automatically PEB certificate scope area, and Belgian living area is not automatically Dutch NEN 2580 area. Floor load, crane capacity, apparent power and real power require their own units. Contradictory source values remain unresolved until confirmed, not silently averaged or resolved by plausibility.
 
@@ -124,9 +127,9 @@ The 0.2 schema is an authoring-object schema, unlike the 0.1 normalized numeric 
 
 ## 5. Listing Scope And Components
 
-Root facts MUST include `category`, `transaction`, `country`, `jurisdiction` and `has_building`. Categories are `residential`, `commercial`, `industrial`, `plot`, `parking` and `mixed-use`; transactions are `sale` and `rent`. `country` MUST be `BE` for the Belgian jurisdictions and `NL` for `NL`. `has_building` MUST be explicitly assessed, including bare plots and off-plan offers; a category alone is not an energy exemption.
+Root facts MUST include `category`, `transaction`, `country`, `jurisdiction` and `has_building`. Categories are exactly `land`, `residential`, `commercial` and `industrial`; transactions are `sale` and `rent`. Parking and garages use land subtypes such as `garage-box`, `indoor-space`, `outdoor-space` and `parking-building`, not separate categories. Choose one primary category for a physically mixed-use offer, retaining every actual secondary function in repeatable `building_use` and separate scoped components where relevant. `country` MUST be `BE` for the Belgian jurisdictions and `NL` for `NL`. `has_building` MUST be explicitly assessed, including indoor parking, bare plots and off-plan offers; a category alone is not an energy exemption.
 
-`offered_scope` is `unit`, `building`, `project` or `portfolio`. Clients SHOULD collect it explicitly and explain precisely what the root offer and price cover. `mixed-use`, `project` and `portfolio` offers MUST have components. Each component MUST declare its own `category` and `has_building`, have a unique stable ID matching `[A-Za-z0-9._-]{1,64}`, and collect its actual functions and relevant building facts.
+`offered_scope` is `unit`, `building`, `project` or `portfolio`. Clients SHOULD collect it explicitly and explain precisely what the root offer and price cover. `project` and `portfolio` offers MUST have components. Physical mixed use is not itself a category or an automatic component-required predicate; use components to distinguish units/building parts and certificate scopes as applicable. Each component MUST declare its own current `category` and `has_building`, have a unique stable ID matching `[A-Za-z0-9._-]{1,64}`, and collect its actual functions and relevant building facts.
 
 Only registry fields with `scope: "listing"` are inherited into a component evaluation context; component facts then overlay that context. Root `country`, `jurisdiction` and `transaction` MUST NOT vary by component. A cross-jurisdiction or mixed sale/rent portfolio requires separate listings. Other local overrides MUST remain truthful and MUST NOT imply different root commercial terms where the wire model cannot represent them.
 
@@ -135,6 +138,40 @@ Building-scoped facts MUST NOT be inherited from the root or another component. 
 Components model parts of **one offer**, not separately addressed advertisements. They have no independent standard price or Nostr listing address. Independently offered, separately priced units MUST have their own listings and stable `(30402, pubkey, d)` addresses, with appropriate unit address facts. A project/portfolio root quote MUST refer to the declared whole offered scope. A `from` qualifier MUST explain the threshold and its limitations; it MUST NOT masquerade as a portfolio total or assign one unit's rent to every component. If no truthful total can be expressed, explain terms and use an allowed no-amount mode only where applicable advertising duties permit it, or split the offers. Do not invent component prices in fact strings.
 
 The reference engine does not exhaustively enforce all monetary/address combinations inside components. Clients MUST review known component semantics, recurring charges and actual address scope, not treat successful inheritance or evaluation as evidence of correct legal scope.
+
+### 5.1 Transaction, Category And Subtype Conditions
+
+Sale/rent switches select different commercial terms, not just a label. Rental prices require recurrence; `deposit` is rental security, not a purchase security payment. Rental-only controls include lease duration/type, charges and optional `indexation_terms`, `termination_terms`, `renewal_terms`, `maintenance_terms` and `fitout_terms`. These five text fields describe offered terms, not verified enforceable clauses. Sale controls such as sale-cost convention do not become rental terms. Switching transaction requires review of retained terms, amounts, recurrence and jurisdictional rules, not silent deletion or reinterpretation.
+
+Category, transaction and jurisdiction restrictions combine with field `appliesWhen` predicates. Current subtype-specific controls include:
+
+| Context | Conditional controls |
+| --- | --- |
+| Land: `building-land`, `industrial-land` | `buildable_area`, `maximum_footprint`, `building_depth`, `maximum_height`. |
+| Land: `garage-box`, `indoor-space`, `outdoor-space`, `parking-building` | `parking_width`, `parking_length`, `parking_clearance`, `parking_access`. |
+| Land: `agricultural`, `equestrian-land`, `allotment` | `agricultural_tenancy`. |
+| Industrial: `cold-storage` | `temperature_min`, `temperature_max`, with the signed range and ordering checks in Section 4. |
+| Commercial: `hospitality`, `restaurant`, `cafe`, `hotel` | `hospitality_type`, `seating_capacity`, `extraction`; seats do not establish licensed capacity. |
+| Residential: `independent_dwelling="false"` | Repeatable `shared_facilities`; furnishing and pets policy are residential rental controls, not universal business controls. |
+
+`publication.json` exposes an open `subtypeCatalogue` of suggested subtypes and potentially relevant registered fields, including niche types such as equestrian land, practice premises, hospitality, cold storage and data centres. Each field entry retains `transaction`, `jurisdictions` and `appliesWhen`; `null` means unrestricted. It is not a closed enum, a worked example for every subtype, or an exhaustive legal checklist. Unknown truthful subtypes remain readable and authorable. Apply the remaining transaction, jurisdiction and fact conditions before collecting or publishing a field. Missing deciding inputs require collection/review, not an assumption that a duty is inapplicable.
+
+### 5.2 Eight Curated Examples
+
+The [/examples](/examples) UI and [listing-examples.json](/specification/listing-examples.json), generated from `app/data/listing-examples.ts`, provide the same eight curated fictional offers. UI category/transaction switches select the corresponding example, not convert the selected property into another type. The subtype browser covers a wider open vocabulary and explicitly distinguishes subtypes without a curated example. This collection is separate from the 32-draft jurisdiction matrix.
+
+| Example ID | Primary category / subtype | Jurisdiction | Actual illustrative asking amount and details |
+| --- | --- | --- | --- |
+| `land-sale` | `land` / `building-land` | BE-VLG | EUR 240,000 for an 800 m2 bare plot near Genk; 20 m frontage and 40 m depth, not verified development permission. |
+| `land-rent` | `land` / `indoor-space` | NL | EUR 120/month for one covered Utrecht parking bay; EUR 120 deposit, no separate service charge, VAT unassessed. Existing building and actual `parking` function retained. |
+| `residential-sale` | `residential` / `house` | BE-WAL | EUR 425,000 for a Namur house with three bedrooms, 155 m2 living area and a 460 m2 plot. |
+| `residential-rent` | `residential` / `student-room` | NL | EUR 550/month base rent plus EUR 90/month utility provision; EUR 1,100 deposit. An 18 m2 Utrecht room with shared facilities and WWSO assessment outstanding. |
+| `commercial-sale` | `commercial` / `practice` | BE-BRU | EUR 365,000 for 140 m2 Brussels practice premises; actual `healthcare` and `office` functions retained, medical equipment and operating business excluded. |
+| `commercial-rent` | `commercial` / `hospitality` | BE-VLG | EUR 2,400/month base rent plus EUR 150/month common-cost provision, utilities separately contracted; 210 m2 Genk restaurant premises, 48 illustrative seats, 108-month lease. |
+| `industrial-sale` | `industrial` / `workshop` | NL | EUR 695,000 for a Utrecht workshop: 600 m2 gross area, comprising 480 m2 production, 60 m2 office and 60 m2 storage, plus a 180 m2 yard. Secondary office/storage functions retained. |
+| `industrial-rent` | `industrial` / `cold-storage` | BE-WAL | EUR 7,200/month for 1,200 m2 Namur cold storage, exactly EUR 6/m2/month times 1,200 m2; -24 to -18 degC, 36-month lease, electricity and refrigeration maintenance billed separately with amounts unassessed. |
+
+All eight contain illustrative prices and unverified facts/documents. Rental term examples require regime-specific review; assessment output and unsigned templates do not certify legal compliance or make these real publishable offers.
 
 ## 6. Price And Currency Semantics
 
@@ -162,14 +199,14 @@ Use text controls for exact decimals/integers, with locale-aware input assistanc
 | Identity | Required category, transaction and explicit existing-building answer; subtype, public reference, availability, availability date, handover/acceptance and offered scope. Scope changes require rechecking components and quote semantics. |
 | Location | Required country/jurisdiction agreement; region, municipality, postal code, street, house number and unit; public precision, coordinate pair and `full_address_public`. Coordinates require both values and precision. A true full-address declaration requires street/number/postal code/municipality, plus unit where relevant, and actual public rendering. |
 | Price | Total basis/mode, area rate and priced area, VAT, sale-cost convention, deposit, service/association fees and recurring charges period. Amounts require currency context and rate reconciliation; zero is not an unknown-price placeholder. |
-| Rental | Furnishing, included utilities, minimum term, actual `lease_months`, lease regime/terms, pets policy, base-rent declaration, reference/prior rent and prior-payment date, individual meters, itemised charges/basis/allocation, separate common/private amounts and bases, management mode, WWS/WWSO system/points/date/calculation and validated maximum base rent. Actual lease duration, not minimum term, controls over-nine-year predicates. Prior rent is conditional, not universal. |
+| Rental | Furnishing, included utilities, minimum term, actual `lease_months`, lease regime/type, optional `indexation_terms`, `termination_terms`, `renewal_terms`, `maintenance_terms` and `fitout_terms`, pets policy, base-rent declaration, reference/prior rent and prior-payment date, individual meters, itemised charges/basis/allocation, separate common/private amounts and bases, management mode, WWS/WWSO system/points/date/calculation and validated maximum base rent. Offered terms require enforceability review. Actual lease duration, not minimum term, controls over-nine-year predicates. Prior rent is conditional, not universal. |
 | Areas | Living/usable/lettable/gross/plot/terrace/garden/habitable areas and measurement source. Preserve separate definitions, certificate scope and priced area; do not double-count component areas. |
 | Residential | Room/bedroom/bathroom/toilet counts, floor, independent-dwelling assessment and shared facilities. Do not infer bedroom count from room count or WWS system from category alone. |
-| Building | Floors, construction/renovation year, construction stage, condition, repeatable actual functions, attachment, roof type/condition, facade width and volume. Collect actual functions even in industrial or parking categories; off-plan/new-build is a stage, not a substitute for category or applicability assessment. |
+| Building | Floors, construction/renovation year, construction stage, condition, repeatable actual functions, attachment, roof type/condition, facade width and volume. Collect actual functions even in industrial offers or land parking subtypes; off-plan/new-build is a stage, not a substitute for category or applicability assessment. |
 | Amenities | Garden/terrace/balcony/lift/accessibility/pool/cellar/attic, parking/garage counts, solar panels, heat pump, glazing and orientation. Unanswered booleans remain unknown. Counts do not replace separately offered parking listings. |
 | Energy | Scheme, applicability, exemption basis, certificate status/reference/URL/issue/expiry, label, specific score, total consumption, method and CO2; heating, insulation, ventilation and cooling. Required/exempt assessment is per building scope; every exemption requires review. Schemes/indicators are not interchangeable. |
 | Business | Function areas, frontage, occupancy, annual income, loading-door dimensions, shop ceiling height, fire safety, sprinklers and operating-business inclusion. Current income is not asking price and current occupancy/use is not legal permission. |
-| Industrial | Clear height, floor load, apparent/contracted power, crane capacity, docks, overhead doors, truck access and environmental activity class. Preserve units and investigate source conflicts. |
+| Industrial | Clear height, floor load, apparent/contracted power, crane capacity, docks, overhead doors, truck access, environmental activity class and cold-storage `temperature_min`/`temperature_max` in degC. Preserve units, allow registered negative temperatures, enforce minimum <= maximum and investigate source conflicts. |
 | Planning | Repeatable permitted uses. Distinguish factual occupation from lawful designation and permission. |
 | Regional disclosures | Zoning, authority, cadastral reference, tenure/easements, permits, pre-emption, heritage, soil, flood, asbestos, electrical inspection and renovation obligation; designated flood/riparian answers, enforcement/water-sensitive status, planning request/dossier/link/paper path, lawful use, advertised Walloon permit details, local letting permits, dated soil/asbestos/electrical evidence, environmental permits and public restrictions. Status text and dates alone do not authenticate a dossier. |
 | Ownership | Structured tenure and ground rent/frequency, buy-off/end dates and review/transfer terms. Keep legacy descriptive tenure distinct; the model does not resolve every real-right transaction. |
@@ -180,7 +217,7 @@ Use text controls for exact decimals/integers, with locale-aware input assistanc
 | Media | Repeatable floor-plan/video/tour/brochure HTTPS resources; standard image gallery stays outside fact keys. Review documents and metadata for privacy before upload. |
 | Contact | Public contact URL, role, organisation, professional registration, mandate statement and Dutch selection-policy URL. A signature is not proof of ownership, professional registration or authority to market; private mandates MUST NOT be published as evidence. |
 
-`applicableFields` supplies coarse category/transaction/jurisdiction filtering, not a complete required-input engine. Clients MUST also evaluate `when`, `require`, any field `appliesWhen`, dependencies and component contexts. An unknown predicate MUST keep its deciding inputs visible or prompt for them, not hide the duty. Changes of category, transaction, jurisdiction, scope, function, dates or lease duration MUST trigger recollection/review; incompatible imported values MUST NOT be silently deleted.
+`applicableFields` supplies category/transaction/jurisdiction filtering and, when provided, subtype and independent-dwelling context filtering, not a complete required-input engine. Clients MUST also evaluate `when`, `require`, any field `appliesWhen`, dependencies and component contexts. An unknown predicate MUST keep its deciding inputs visible or prompt for them, not hide the duty. Changes of category, subtype, transaction, jurisdiction, scope, function, dates or lease duration MUST trigger recollection/review; incompatible imported values MUST NOT be silently deleted.
 
 ## 8. Rule AST And Assessment
 
@@ -337,7 +374,7 @@ The returned object is an unsigned template: `created_at`, `pubkey`, `id` and `s
 
 ## 14. Representative Draft And Client Workflow
 
-This fictional mixed-use draft illustrates exact strings, shared context, component-specific energy facts and a complete translation. It deliberately leaves exemptions/certificate and legal review unresolved; the identifiers are not real certificates and it is not a publishable offer.
+This fictional mixed-use draft chooses `residential` as its primary category while retaining the workshop as an industrial component. It illustrates exact strings, shared context, component-specific energy facts and a complete translation. It deliberately leaves exemptions/certificate and legal review unresolved; the identifiers are not real certificates and it is not a publishable offer.
 
 ```json
 {
@@ -351,7 +388,7 @@ This fictional mixed-use draft illustrates exact strings, shared context, compon
   "location": "Utrecht, NL",
   "price": { "amount": "650000", "currency": "EUR" },
   "facts": {
-    "category": "mixed-use",
+    "category": "residential",
     "transaction": "sale",
     "country": "NL",
     "jurisdiction": "NL",

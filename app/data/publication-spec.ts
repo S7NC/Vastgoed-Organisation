@@ -1,7 +1,7 @@
 import { sources as originalSources } from "./property-spec";
 import { clientFields, publicationCategories, publicationSubtypes, publicationVersion, type PublicationCategory } from "./publication-fields";
 import { coverageGaps, jurisdictionCodes, publicationRules, regulatorySources, type Jurisdiction } from "./publication-rules";
-import { validatePublication } from "./publication-validation";
+import { evaluateCondition, validatePublication } from "./publication-validation";
 import { toEventTemplate } from "./publication-codec";
 import type { PublicationDraft } from "./publication-types";
 
@@ -98,6 +98,14 @@ export function publicationContract() {
     previousVersion: { version: "0.1.0-draft", registry: "/specification/registry.json", document: "/specification/property-profile.md", note: "Existing keys/tags remain readable. Components and strict authoring rules require explicit 0.2 handling; never silently upgrade signed events." },
     categories: publicationCategories, subtypes: publicationSubtypes, jurisdictions: jurisdictionCodes, discoveryTag: ["t", "real-estate"],
     taxonomy: { revisedOn: "2026-12-01", note: "Unreleased 0.2 authoring taxonomy: choose one primary category. Land includes parking and garages; retain secondary functions in building_use and scope separate units/certificates with components. No mixed-use authoring category. The 0.1 registry is unchanged." },
+    subtypeCatalogue: {
+      vocabulary: "open", notice: "Suggested subtypes and potentially relevant registered fields, not an exhaustive legal checklist. Apply transaction, jurisdiction and fact conditions before authoring; null means unrestricted. Unknown subtypes remain readable and authorable.",
+      categories: publicationCategories.map(category => ({ category, subtypes: publicationSubtypes[category].map(subtype => ({
+        subtype,
+        fields: clientFields.filter(field => (!field.categories || field.categories.includes(category)) && (!field.appliesWhen || evaluateCondition(field.appliesWhen, { category, subtype }) !== false))
+          .map(field => ({ key: field.key, transaction: field.transaction ?? null, jurisdictions: field.jurisdictions ?? null, appliesWhen: field.appliesWhen ?? null })),
+      })) })),
+    },
     standardInputs,
     fields: clientFields.map(field => ({ ...field, wire: ["vastgoed", field.key, "<string value>"], componentWire: ["vastgoed-component", "<stable component id>", field.key, "<string value>"], inputControl: field.type === "boolean" ? "tri-state" : field.type === "select" ? field.repeat ? "multi-select" : "select" : field.type === "decimal" || field.type === "integer" ? "decimal-text" : field.type,
       ruleIds: publicationRules.filter(rule => rule.fields.includes(field.key)).map(rule => rule.id),
@@ -105,7 +113,7 @@ export function publicationContract() {
     })),
     conditions: { operators: ["all", "any", "not", "eq", "in", "exists", "gt", "lt"], missing: "unknown except exists=false; unknown applicability creates a review, not a pass", dates: "Gregorian ISO YYYY-MM-DD compared chronologically", decimals: "exact canonical strings, never binary floating-point", arrays: "eq/in match at least one member" },
     rules: publicationRules, sources: [...regulatorySources, ...originalSources], coverageGaps,
-    schema: "/specification/publication.schema.json", examples: "/specification/publication-examples.json", document: "/specification/client-publication.md",
+    schema: "/specification/publication.schema.json", examples: "/specification/publication-examples.json", listingExamples: "/specification/listing-examples.json", document: "/specification/client-publication.md",
     referenceImplementation: { validation: "app/data/publication-validation.ts", codec: "app/data/publication-codec.ts", license: "See repository license; no implied legal certification" },
   };
 }

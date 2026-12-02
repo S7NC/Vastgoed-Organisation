@@ -4,8 +4,8 @@ import addFormats from "ajv-formats";
 import { listingExampleBundle, listingExamples } from "../app/data/listing-examples";
 import { parseEventTemplate, toEventTemplate } from "../app/data/publication-codec";
 import { applicableFields, clientFields, publicationCategories, publicationSubtypes, publicationVersion } from "../app/data/publication-fields";
-import { publicationExamples, publicationSchema, samplePublication } from "../app/data/publication-spec";
-import { validatePublication } from "../app/data/publication-validation";
+import { publicationContract, publicationExamples, publicationSchema, samplePublication } from "../app/data/publication-spec";
+import { evaluateCondition, multiplyRounded, validatePublication } from "../app/data/publication-validation";
 
 test("eight curated examples cover exactly four categories and two transactions", () => {
   expect(listingExamples).toHaveLength(8);
@@ -68,6 +68,75 @@ test("cold storage validates negative temperatures, physical bounds and ordered 
   expect(assess().diagnostics).toContainEqual(expect.objectContaining({ ruleId: "profile-value", path: "facts.temperature_min" }));
   draft.facts.temperature_min = "-10";
   expect(assess().diagnostics).toContainEqual(expect.objectContaining({ ruleId: "profile-temperature-range" }));
+  draft.facts.temperature_min = "-18";
+  expect(assess().profileConformant).toBe(true);
+  draft.components = [{ id: "freezer", facts: { category: "industrial", subtype: "cold-storage", has_building: "true", temperature_min: "-10", temperature_max: "-18" } }];
+  expect(assess().diagnostics).toContainEqual(expect.objectContaining({ ruleId: "profile-temperature-range", path: "components.0.facts.temperature_max" }));
+});
+
+test("housing, rental security and shared facilities use factual applicability without overfiltering land", () => {
+  for (const category of publicationCategories) {
+    const rent = applicableFields({ category, transaction: "rent", jurisdiction: "NL" }).map(field => field.key);
+    const sale = applicableFields({ category, transaction: "sale", jurisdiction: "NL" }).map(field => field.key);
+    expect(rent).toContain("deposit");
+    expect(sale).not.toContain("deposit");
+    for (const key of ["furnishing", "pets_policy"]) expect(rent.includes(key)).toBe(category === "residential");
+    expect(rent).toContain("ev_charging");
+  }
+  for (const subtype of ["house", "student-room", "unlisted-shared-home"]) {
+    for (const independent_dwelling of ["true", "false"]) {
+      const context = { category: "residential", transaction: "rent", jurisdiction: "NL", subtype, independent_dwelling };
+      expect(applicableFields(context).some(field => field.key === "shared_facilities")).toBe(independent_dwelling === "false");
+      const draft = samplePublication("NL", "residential", "rent");
+      Object.assign(draft.facts, { subtype, independent_dwelling, shared_facilities: ["Shared kitchen"] });
+      expect(validatePublication(draft, { asOf: "2026-12-01" }).diagnostics.some(item => item.ruleId === "profile-applicability" && item.path === "facts.shared_facilities")).toBe(independent_dwelling === "true");
+    }
+  }
+  for (const subtype of ["building-land", "indoor-space", "unlisted-niche-land"]) {
+    const keys = applicableFields({ category: "land", transaction: "sale", jurisdiction: "NL", subtype }).map(field => field.key);
+    for (const key of ["soil_type", "plot_boundary_source", "plot_depth", "utilities", "road_access", "ev_charging"]) expect(keys).toContain(key);
+  }
+});
+
+test("subtype catalogue is complete JSON metadata derived from the registry", () => {
+  const contract = publicationContract();
+  const catalogue = contract.subtypeCatalogue;
+  expect(contract.examples).toBe("/specification/publication-examples.json");
+  expect(contract.listingExamples).toBe("/specification/listing-examples.json");
+  expect(catalogue.vocabulary).toBe("open");
+  expect(catalogue.notice).toContain("not an exhaustive legal checklist");
+  expect(JSON.parse(JSON.stringify(catalogue))).toEqual(catalogue);
+  expect(catalogue.categories.map(item => item.category)).toEqual([...publicationCategories]);
+  for (const { category, subtypes } of catalogue.categories) {
+    expect(subtypes.map(item => item.subtype)).toEqual([...publicationSubtypes[category]]);
+    for (const { subtype, fields } of subtypes) {
+      const relevant = clientFields.filter(field => (!field.categories || field.categories.includes(category)) && (!field.appliesWhen || evaluateCondition(field.appliesWhen, { category, subtype }) !== false));
+      expect(fields).toEqual(relevant.map(field => ({ key: field.key, transaction: field.transaction ?? null, jurisdictions: field.jurisdictions ?? null, appliesWhen: field.appliesWhen ?? null })));
+    }
+  }
+});
+
+test("curated rentals demonstrate distinct optional lease terms, charges, VAT review and exact rates", () => {
+  const rentals = listingExamples.filter(item => item.draft.facts.transaction === "rent");
+  for (const key of ["indexation_terms", "termination_terms", "renewal_terms", "maintenance_terms", "fitout_terms"]) {
+    const field = clientFields.find(field => field.key === key)!;
+    expect(field.type).toBe("text");
+    expect(field.transaction).toBe("rent");
+    expect(field.requirement).toContain("Optional");
+    expect(new Set(rentals.map(item => item.draft.facts[key])).size).toBe(4);
+    for (const { draft } of rentals) expect(draft.facts[key]).toEqual(expect.any(String));
+  }
+  for (const { draft } of rentals) {
+    expect(draft.facts.vat).toBe("unknown");
+    expect(draft.facts.base_rent_excludes_charges).toBe("true");
+    expect(draft.facts.charges_basis).toEqual(expect.any(String));
+    expect(draft.facts.charges_details).toEqual(expect.any(String));
+  }
+  const coldStorage = listingExamples[7]!.draft;
+  expect(multiplyRounded(coldStorage.facts.rate_amount as string, coldStorage.facts.rate_area as string, 2)).toBe(coldStorage.price!.amount);
+  const mismatched = structuredClone(coldStorage);
+  mismatched.price!.amount = "7201";
+  expect(validatePublication(mismatched, { asOf: "2026-12-01" }).diagnostics).toContainEqual(expect.objectContaining({ ruleId: "profile-rate-total" }));
 });
 
 test("taxonomy rejects removed categories, retains secondary functions and requires scoped projects", () => {

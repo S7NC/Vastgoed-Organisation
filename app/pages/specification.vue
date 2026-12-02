@@ -34,6 +34,8 @@ useSeoMeta({ description: "An optional NIP-99 property profile: field requiremen
 
 const category = ref<Category>("residential");
 const transaction = ref<"sale" | "rent">("sale");
+const subtype = ref("");
+watch(category, () => { subtype.value = ""; });
 const jurisdiction = ref<Jurisdiction>("BE-VLG");
 const search = ref("");
 const extended = ref(true);
@@ -55,7 +57,7 @@ const json = computed(() => JSON.stringify(event.value, null, 2));
 const presentation = computed(() => selectPresentation(event.value, readerLanguage.value));
 const displayDescription = computed(() => presentation.value.description);
 const actualLanguage = computed(() => presentation.value.language);
-const visibleFields = computed(() => applicableFields({ category: category.value, transaction: transaction.value, jurisdiction: jurisdiction.value }).filter(field => `${field.key} ${field.label} ${field.group}`.toLowerCase().includes(search.value.toLowerCase())));
+const visibleFields = computed(() => applicableFields({ category: category.value, transaction: transaction.value, jurisdiction: jurisdiction.value, subtype: subtype.value }).filter(field => `${field.key} ${field.label} ${field.group}`.toLowerCase().includes(search.value.toLowerCase())));
 const groups = computed(() => [...new Set(visibleFields.value.map(field => field.group))]);
 async function copyJson() {
   try { await navigator.clipboard.writeText(json.value); copied.value = "JSON copied"; }
@@ -88,12 +90,14 @@ async function copyJson() {
           <h1>{{ selectedTopic.title }}</h1>
           <p class="spec-lead">A practical publishing specification for Vastgoed.net. Standard Nostr listings underneath; optional property details and translations on top.</p>
           <p class="draft-notice">Independent draft proposal, not an accepted NIP or a claim of tested production interoperability. Ordinary NIP-99 listings remain valid without these extensions.</p>
+          <NuxtLink :to="`${locale === 'nl' ? '' : `/${locale}`}/examples`" class="button button-dark" style="margin-top: 24px">Explore all eight listing examples<SiteIcon name="arrow" /></NuxtLink>
         </header>
         <div class="spec-downloads">
           <a href="/specification/client-publication.md" download>Client specification .md <SiteIcon name="diagonal" /></a>
           <a href="/specification/publication.json" download>Fields + rules + sources .json <SiteIcon name="diagonal" /></a>
           <a href="/specification/publication.schema.json" download>Authoring schema .json <SiteIcon name="diagonal" /></a>
-          <a href="/specification/publication-examples.json" download>48 scoped examples .json <SiteIcon name="diagonal" /></a>
+          <a href="/specification/listing-examples.json" download>Eight curated listings .json <SiteIcon name="diagonal" /></a>
+          <a href="/specification/publication-examples.json" download>32 jurisdiction test drafts .json <SiteIcon name="diagonal" /></a>
         </div>
 
         <template v-if="topic === 'fields'">
@@ -105,10 +109,11 @@ async function copyJson() {
             </div>
             <fieldset class="spec-controls" :disabled="!ready">
               <label>Transaction<select v-model="transaction"><option value="sale">For sale</option><option value="rent">For rent</option></select></label>
+              <label>Subtype<select v-model="subtype"><option value="">All suggested subtypes</option><option v-for="item in subtypes[category]" :key="item" :value="item">{{ item }}</option></select></label>
               <label>Jurisdiction<select v-model="jurisdiction"><option v-for="code in jurisdictionCodes" :key="code">{{ code }}</option></select></label>
               <label>Find an input<input v-model="search" type="search" placeholder="Energy, floor, zoning…" /></label>
             </fieldset>
-            <p class="small-note">Subtype examples: {{ subtypes[category].join(', ') }}. Unknown subtypes must survive reads and unrelated edits. Project/portfolio scope and mixed-use offers have explicit components; each component keeps its own functions and certificates.</p>
+            <p class="small-note">Subtype examples: {{ subtypes[category].join(', ') }}. Parking and garages belong to Land. Choose one primary category and retain secondary functions. Unknown subtypes must survive reads and unrelated edits. Projects and portfolios require components; each component keeps its own functions and certificates.</p>
             <NuxtLink :to="pathFor(locale, 'publication')" class="text-link">Explore sourced publication checks<SiteIcon name="arrow" /></NuxtLink>
           </section>
           <section class="spec-section" aria-labelledby="base-title">

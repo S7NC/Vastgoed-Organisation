@@ -27,11 +27,9 @@ const built: PublicationCategory[] = [...publicationCategories];
 const parkingSubtypes = ["garage-box", "indoor-space", "outdoor-space", "parking-building"];
 const subtypeConditions: Record<string, Condition> = Object.fromEntries([
   ...["buildable_area", "maximum_footprint", "building_depth", "maximum_height"].map(key => [key, { field: "subtype", op: "in", value: ["building-land", "industrial-land"] }]),
-  ...["soil_type", "plot_boundary_source", "plot_depth", "utilities", "road_access"].map(key => [key, { field: "subtype", op: "in", value: [...originalSubtypes.plot, "allotment", "equestrian-land"] }]),
-  ...["parking_width", "parking_length", "parking_clearance", "parking_access", "ev_charging"].map(key => [key, { field: "subtype", op: "in", value: parkingSubtypes }]),
+  ...["parking_width", "parking_length", "parking_clearance", "parking_access"].map(key => [key, { field: "subtype", op: "in", value: parkingSubtypes }]),
   ...["agricultural_tenancy"].map(key => [key, { field: "subtype", op: "in", value: ["agricultural", "equestrian-land", "allotment"] }]),
   ...["temperature_min", "temperature_max"].map(key => [key, { field: "subtype", op: "in", value: ["cold-storage"] }]),
-  ...["shared_facilities"].map(key => [key, { field: "subtype", op: "in", value: ["student-room", "service-flat"] }]),
   ...["hospitality_type", "seating_capacity", "extraction"].map(key => [key, { field: "subtype", op: "in", value: ["hospitality", "restaurant", "cafe", "hotel"] }]),
 ] as [string, Condition][]);
 
@@ -43,7 +41,7 @@ const additionalFields: ClientField[] = [
   { key: "has_building", label: "Includes an existing building", type: "boolean", group: "Identity", requirement: "Required; bare plots and off-plan offers need an explicit answer" },
   { key: "building_use", label: "Actual building functions", type: "select", group: "Building", repeat: true, options: ["residential", "office", "retail", "hospitality", "industrial", "storage", "education", "healthcare", "sport", "religious", "parking", "other"], scope: "building" },
   { key: "independent_dwelling", label: "Self-contained dwelling", type: "boolean", group: "Residential", categories: housing, scope: "building" },
-  { key: "shared_facilities", label: "Shared room facilities", type: "text", repeat: true, group: "Residential", categories: housing, scope: "building" },
+  { key: "shared_facilities", label: "Shared room facilities", type: "text", repeat: true, group: "Residential", categories: housing, scope: "building", appliesWhen: { field: "independent_dwelling", op: "eq", value: "false" } },
   { key: "building_attachment", label: "Building attachment", type: "select", group: "Building", options: ["detached", "semi-detached", "terraced", "end-terrace", "other"], categories: built },
   { key: "orientation", label: "Principal outdoor orientation", type: "select", group: "Amenities", options: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] },
   { key: "roof_type", label: "Roof type", type: "text", group: "Building", categories: built },
@@ -65,6 +63,7 @@ const additionalFields: ClientField[] = [
   { key: "full_address_public", label: "Complete unit address is in the public advertisement", type: "boolean", group: "Location", requirement: "A declaration is checked against address facts; never a substitute for actually rendering the address" },
   { key: "lease_months", label: "Actual offered lease duration", type: "integer", group: "Rental", transaction: "rent", unit: "months", requirement: "Not minimum_lease_months; needed to determine over-nine-year duties" },
   { key: "lease_type", label: "Lease regime/type", type: "text", group: "Rental", transaction: "rent" },
+  ...["indexation_terms", "termination_terms", "renewal_terms", "maintenance_terms", "fitout_terms"].map(key => ({ key, label: key.replaceAll("_", " "), type: "text" as const, group: "Rental", transaction: "rent" as const, requirement: "Optional offered rental terms; verify enforceability under the applicable lease regime" })),
   { key: "base_rent_excludes_charges", label: "Standard price is base rent excluding charges", type: "boolean", group: "Rental", transaction: "rent" },
   { key: "reference_rent", label: "Applicable reference rent", type: "decimal", group: "Rental", unit: "listing currency/month", transaction: "rent", sourceIds: ["bru-housing"] },
   { key: "previous_rent", label: "Last tenant's rent where disclosure applies", type: "decimal", group: "Rental", unit: "listing currency/month", transaction: "rent", sourceIds: ["bru-housing"] },
@@ -153,6 +152,8 @@ export const clientFields: ClientField[] = [...originalFields.map(({ evidence, c
   ...(["solar_panels", "heat_pump", "double_glazing"].includes(field.key) ? { categories: built } : {}),
   ...(field.key === "flood_g_score" ? { scope: "building" } : {}),
   ...(field.key === "construction_year" ? { categories: built } : {}),
+  ...(["furnishing", "pets_policy"].includes(field.key) ? { categories: housing } : {}),
+  ...(field.key === "deposit" ? { transaction: "rent", requirement: "Rental security deposit in listing currency; not a purchase security payment" } : {}),
 })), ...additionalFields].map(field => ({
   ...field,
   ...(["reference_rent", "previous_rent", "previous_rent_paid_on", "individual_meters", "management_mode", "wws_system", "wws_points", "wws_calculated_on", "wws_calculation_url", "maximum_base_rent"].includes(field.key) ? { categories: housing } : {}),
@@ -164,9 +165,10 @@ export const clientFields: ClientField[] = [...originalFields.map(({ evidence, c
   example: field.example ?? (field.repeat ? [field.options?.[0] ?? (field.type === "url" ? "https://example.com/public/details" : "example")] : field.options?.[0] ?? (field.type === "boolean" ? "false" : field.type === "date" ? "2026-12-01" : field.type === "url" ? "https://example.com/public/details" : ["decimal", "integer"].includes(field.type) ? "1" : field.key === "country" ? "BE" : "example")),
 }));
 
-export function applicableFields(context: { category: string; transaction: string; jurisdiction: string; subtype?: string }) {
+export function applicableFields(context: { category: string; transaction: string; jurisdiction: string; subtype?: string; independent_dwelling?: string }) {
   return clientFields.filter(field => (!field.categories || field.categories.includes(context.category as PublicationCategory))
     && (!field.transaction || field.transaction === context.transaction)
     && (!field.jurisdictions || field.jurisdictions.includes(context.jurisdiction))
-    && (!context.subtype || !field.appliesWhen || !("field" in field.appliesWhen) || field.appliesWhen.field !== "subtype" || field.appliesWhen.op !== "in" || (field.appliesWhen.value as string[]).includes(context.subtype)));
+    && (!context.subtype || !field.appliesWhen || !("field" in field.appliesWhen) || field.appliesWhen.field !== "subtype" || field.appliesWhen.op !== "in" || (field.appliesWhen.value as string[]).includes(context.subtype))
+    && (context.independent_dwelling === undefined || !field.appliesWhen || !("field" in field.appliesWhen) || field.appliesWhen.field !== "independent_dwelling" || field.appliesWhen.op !== "eq" || context.independent_dwelling === field.appliesWhen.value));
 }
