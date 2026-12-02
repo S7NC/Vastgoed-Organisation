@@ -68,11 +68,9 @@ for (const { code } of locales) {
     await expect(page.locator(".mobile-toggle")).toBeVisible();
     await page.locator(".mobile-toggle").click();
     await expect(page.locator("#mobile-navigation")).toBeVisible();
-    await page.locator('#mobile-navigation a[href="#developers"]').click();
-    await expect(page.locator("#mobile-navigation")).toHaveCount(0);
-    await expect(page).toHaveURL(
-      new RegExp(`${code === "nl" ? "/" : "/" + code}#developers$`),
-    );
+    await page.locator(`#mobile-navigation a[href="${code === "nl" ? "" : "/" + code}/developers"]`).click();
+    await expect(page.locator("#mobile-navigation")).toBeHidden();
+    await expect(page).toHaveURL(`${code === "nl" ? "" : "/" + code}/developers`);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );

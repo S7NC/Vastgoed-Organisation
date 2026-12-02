@@ -42,12 +42,7 @@ useSeoMeta({
 <template>
   <div id="top" class="learn-page">
     <a class="skip-link" href="#content">{{ t.nav.skip }}</a>
-    <header class="site-header">
-      <div class="container header-inner">
-        <NuxtLink :to="homePath" aria-label="Vastgoed.org" class="brand-link"><BrandMark /></NuxtLink>
-        <NuxtLink :to="homePath" class="text-link home-link">{{ t.contact.back }}<SiteIcon name="arrow" /></NuxtLink>
-      </div>
-    </header>
+    <SiteHeader :locale="locale" />
 
     <div class="container learn-layout">
       <aside class="learn-sidebar">
@@ -137,7 +132,7 @@ useSeoMeta({
 .section-navigation .icon { width: 16px; height: 16px; }
 .locale-navigation { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 24px; font-size: 12px; }
 .locale-navigation a[aria-current] { text-decoration: underline; text-underline-offset: 5px; font-weight: 700; }
-.learn-content { min-width: 0; max-width: 830px; }
+.learn-content { min-width: 0; width: 100%; max-width: 830px; }
 h1 { font-size: clamp(36px, 4.5vw, 64px); line-height: 1.12; letter-spacing: -1.8px; overflow-wrap: anywhere; }
 .learn-heading .hero-description { max-width: none; margin-top: 28px; }
 .workflow, .implementation, .related-questions { margin-top: 56px; }

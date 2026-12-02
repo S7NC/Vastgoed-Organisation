@@ -37,14 +37,10 @@ useSeoMeta({
 <template>
   <div class="contact-page">
     <a class="skip-link" href="#content">{{ t.nav.skip }}</a>
-    <header class="site-header">
-      <div class="container header-inner">
-        <NuxtLink :to="homePath" aria-label="Vastgoed.org" class="brand-link"><BrandMark /></NuxtLink>
-        <NuxtLink :to="homePath" class="text-link">{{ t.contact.back }}<SiteIcon name="arrow" /></NuxtLink>
-      </div>
-    </header>
+    <SiteHeader :locale="locale" />
 
     <main id="content" class="container contact-content">
+      <NuxtLink :to="homePath" class="text-link contact-back">{{ t.contact.back }}<SiteIcon name="arrow" /></NuxtLink>
       <p class="eyebrow"><span class="status-dot" />{{ t.contact.label }}</p>
       <h1>{{ t.contact.title }}</h1>
       <p class="hero-description">{{ t.contact.description }}</p>
@@ -79,6 +75,7 @@ useSeoMeta({
   flex: 1;
   padding-block: clamp(64px, 12vw, 160px);
 }
+.contact-back { margin-bottom: 32px; }
 h1 {
   font-size: clamp(42px, 6vw, 76px);
   line-height: 1.12;

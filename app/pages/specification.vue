@@ -20,7 +20,6 @@ const topics = [
   { slug: "compatibility", label: "Compatibility", title: "Extend the listing. Keep the standard." },
 ];
 const selectedTopic = computed(() => topics.find(item => item.slug === topic.value)!);
-const home = computed(() => locale.value === "nl" ? "/" : `/${locale.value}`);
 const pathFor = (code: typeof locale.value, slug = topic.value) => `${sectionPath(code, "specification")}${slug === "fields" ? "" : `/${slug}`}`;
 useHead(() => ({
   htmlAttrs: { lang: locale.value }, title: `${selectedTopic.value.label} | Vastgoed Property Profile`,
@@ -68,10 +67,7 @@ async function copyJson() {
 <template>
   <div class="spec-page">
     <a class="skip-link" href="#content">{{ t.nav.skip }}</a>
-    <header class="site-header"><div class="container header-inner">
-      <NuxtLink :to="home" class="brand-link" aria-label="Vastgoed.org"><BrandMark /></NuxtLink>
-      <NuxtLink :to="home" class="text-link">{{ t.contact.back }}<SiteIcon name="arrow" /></NuxtLink>
-    </div></header>
+    <SiteHeader :locale="locale" />
     <div class="container spec-layout">
       <aside class="spec-sidebar">
         <p class="eyebrow" lang="en">Implementation reference</p>

@@ -104,15 +104,7 @@ useSeoMeta({ description: "Eight fictional property listings. Explore sale and r
 <template>
   <div class="examples-page">
     <a class="skip-link" href="#examples-content">{{ t.nav.skip }}</a>
-    <header class="site-header">
-      <div class="examples-container examples-header">
-        <NuxtLink :to="home" class="brand-link" aria-label="Vastgoed.org"><BrandMark /></NuxtLink>
-        <nav class="header-links" aria-label="Page navigation" lang="en">
-          <NuxtLink :to="home">Home</NuxtLink>
-          <NuxtLink :to="`${prefix}/specification`">Specification <span aria-hidden="true">↗</span></NuxtLink>
-        </nav>
-      </div>
-    </header>
+    <SiteHeader :locale="locale" />
 
     <main id="examples-content" class="examples-container" lang="en">
       <section class="examples-hero" aria-labelledby="examples-title">

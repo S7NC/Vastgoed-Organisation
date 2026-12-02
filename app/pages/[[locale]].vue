@@ -8,10 +8,7 @@ if (!locales.some((item) => item.code === rawLocale)) {
 }
 const locale = computed(() => String(route.params.locale || "nl") as Locale);
 const t = computed(() => content[locale.value]);
-const menuOpen = ref(false);
 const ready = ref(false);
-const languageOpen = ref(false);
-const languagePicker = ref<HTMLElement>();
 const updated = ref(false);
 const syncing = ref(false);
 const codeTab = ref<"request" | "event">("request");
@@ -28,13 +25,6 @@ const price = computed(() =>
 const currentPath = computed(() =>
   locale.value === "nl" ? "/" : `/${locale.value}`,
 );
-const navItems = computed(() => [
-  { id: "principle", label: t.value.nav.principle },
-  { id: "agents", label: t.value.nav.agents },
-  { id: "buyers", label: t.value.nav.buyers },
-  { id: "developers", label: t.value.nav.developers },
-  { id: "questions", label: t.value.nav.questions },
-]);
 const requestCode =
   '[\n  "REQ",\n  "vastgoed",\n  { "kinds": [30402], "limit": 20 }\n]';
 // A tag-only illustration, not a signed event or a live relay response.
@@ -113,115 +103,25 @@ async function copyCode() {
   }, 4000);
 }
 
-function closeMenus(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    menuOpen.value = false;
-    languageOpen.value = false;
-  }
-}
-function closeLanguage(event: MouseEvent) {
-  if (!languagePicker.value?.contains(event.target as Node))
-    languageOpen.value = false;
-}
 watch(
   () => route.fullPath,
   () => {
-    menuOpen.value = false;
-    languageOpen.value = false;
     copyState.value = "idle";
   },
 );
 onMounted(() => {
   ready.value = true;
-  document.addEventListener("keydown", closeMenus);
-  document.addEventListener("click", closeLanguage);
 });
 onBeforeUnmount(() => {
   clearTimeout(syncTimer);
   clearTimeout(copyTimer);
-  document.removeEventListener("keydown", closeMenus);
-  document.removeEventListener("click", closeLanguage);
 });
 </script>
 
 <template>
   <div id="top">
     <a class="skip-link" href="#content">{{ t.nav.skip }}</a>
-    <header class="site-header">
-      <div class="container header-inner">
-        <NuxtLink :to="currentPath" aria-label="Vastgoed.org" class="brand-link"
-          ><BrandMark
-        /></NuxtLink>
-        <nav class="desktop-nav" :aria-label="t.nav.menu">
-          <a v-for="item in navItems" :key="item.id" :href="`#${item.id}`">{{
-            item.label
-          }}</a>
-          <NuxtLink :to="`${currentPath === '/' ? '' : currentPath}/contact`">{{ t.contact.label }}</NuxtLink>
-        </nav>
-        <div class="header-tools">
-          <div ref="languagePicker" class="language-picker">
-            <button
-              class="language-trigger"
-              :disabled="!ready"
-              :aria-label="t.nav.language"
-              :aria-expanded="languageOpen"
-              aria-controls="language-options"
-              @click="languageOpen = !languageOpen"
-            >
-              <SiteIcon name="globe" /><span>{{ locale.toUpperCase() }}</span
-              ><SiteIcon name="down" />
-            </button>
-            <div
-              v-if="languageOpen"
-              id="language-options"
-              class="language-options"
-            >
-              <NuxtLink
-                v-for="item in locales"
-                :key="item.code"
-                :to="`${item.code === 'nl' ? '/' : '/' + item.code}${route.hash}`"
-                :lang="item.code"
-                :hreflang="item.code"
-                :aria-current="locale === item.code ? 'page' : undefined"
-                >{{ item.name
-                }}<SiteIcon v-if="locale === item.code" name="check"
-              /></NuxtLink>
-            </div>
-          </div>
-          <a class="header-cta" href="https://vastgoed.net/"
-            >Vastgoed.net <SiteIcon name="diagonal"
-          /></a>
-          <button
-            class="mobile-toggle icon-button"
-            :disabled="!ready"
-            :aria-label="t.nav.menu"
-            :aria-expanded="menuOpen"
-            aria-controls="mobile-navigation"
-            @click="menuOpen = !menuOpen"
-          >
-            <SiteIcon :name="menuOpen ? 'close' : 'menu'" />
-          </button>
-        </div>
-      </div>
-      <nav
-        v-if="menuOpen"
-        id="mobile-navigation"
-        class="mobile-navigation"
-        :aria-label="t.nav.menu"
-      >
-        <a
-          v-for="item in navItems"
-          :key="item.id"
-          :href="`#${item.id}`"
-          @click="menuOpen = false"
-          >{{ item.label }}<SiteIcon name="arrow"
-        /></a>
-        <NuxtLink :to="`${currentPath === '/' ? '' : currentPath}/contact`" @click="menuOpen = false">{{ t.contact.label }}<SiteIcon name="arrow" /></NuxtLink>
-        <a href="https://vastgoed.net/"
-          >{{ t.nav.visit }}<SiteIcon name="diagonal"
-        /></a>
-      </nav>
-    </header>
+    <SiteHeader :locale="locale" />
 
     <main id="content">
       <section class="hero" aria-labelledby="hero-title">
