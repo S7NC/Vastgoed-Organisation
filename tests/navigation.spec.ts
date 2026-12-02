@@ -4,6 +4,17 @@ import { sections } from "../app/data/sections";
 const pages = ["/en", "/en/agents", "/en/specification/publication", "/en/examples", "/en/contact"];
 const chapters = ["", "/publication", "/multilingual", "/location-media", "/compatibility"];
 
+test("typography matches vastgoed.net without loading different webfonts", async ({ page }) => {
+  await page.goto("/en");
+  for (const selector of ["body", ".sh-brand .brand", ".sh-desktop .sh-link"]) {
+    expect(await page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)).toBe('"Helvetica Neue", Helvetica, Arial, sans-serif');
+  }
+  expect(await page.locator("h1").evaluate(el => getComputedStyle(el).fontFamily)).toBe('Georgia, "Times New Roman", serif');
+  expect(await page.locator("h1").evaluate(el => getComputedStyle(el).fontWeight)).toBe("400");
+  expect(await page.locator(".sh-desktop .sh-link").first().evaluate(el => getComputedStyle(el).fontSize)).toBe("12px");
+  await expect(page.locator('link[href*="fonts.googleapis.com"], link[href*="fonts.gstatic.com"]')).toHaveCount(0);
+});
+
 test("shared header matches vastgoed.net logo positioning and row height", async ({ page }) => {
   for (const width of [320, 375, 600, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });

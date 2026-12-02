@@ -208,7 +208,7 @@ const diagnosticGroups = computed(() => [
 .publication-requirements { display: grid; gap: 1.25rem; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
 header { display: grid; gap: .6rem; }
 .eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
-h4 { margin: 0 0 .6rem; font-family: var(--heading); font-size: 1rem; }
+h4 { margin: 0 0 .6rem; font-family: var(--font); font-size: 1rem; }
 .notice, .status-panel { padding: 1rem; background: var(--soft); border: 1px solid var(--line); border-radius: .5rem; }
 .notice p + p { margin-top: .5rem; }
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }

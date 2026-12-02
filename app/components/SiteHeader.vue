@@ -199,6 +199,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .sh-link { padding-inline: 5px; }
+.sh-desktop .sh-link, .sh-learn-trigger { font-size: 12px; line-height: 1.6; }
 .sh-link[aria-current="page"] { box-shadow: inset 0 -3px var(--ink); }
 .sh-link:hover, .sh-learn-trigger:hover, .sh-chapter-trigger:hover { background: var(--soft); }
 .sh-disclosure, .sh-language { position: relative; }
