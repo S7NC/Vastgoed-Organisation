@@ -517,6 +517,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="footer-right">
           <NuxtLink :to="`${currentPath === '/' ? '' : currentPath}/contact`">{{ t.contact.label }}<SiteIcon name="arrow" /></NuxtLink>
+          <NuxtLink :to="`${currentPath === '/' ? '' : currentPath}/presskit`">{{ { nl: 'Perskit', en: 'Press Kit', fr: 'Kit de presse', de: 'Pressekit' }[locale] }}<SiteIcon name="arrow" /></NuxtLink>
           <a
             href="https://github.com/nostr-protocol/nips/blob/master/99.md"
             target="_blank"

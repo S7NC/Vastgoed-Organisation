@@ -105,7 +105,9 @@ onBeforeUnmount(() => {
 <template>
   <header ref="header" class="site-header shared-header">
     <div class="sh-inner">
-      <NuxtLink :to="home" class="sh-brand" aria-label="Vastgoed.org" @click="closeAll"><BrandMark /></NuxtLink>
+      <NuxtLink :to="home" class="sh-brand" :aria-label="`Vastgoed.org - ${locale === 'nl' ? 'Startpagina' : l.home}`" @click="closeAll">
+        <img class="sh-wordmark" src="/copperplate/vastgoed-org-dark-ink.svg" alt="" width="1580" height="544" fetchpriority="high" />
+      </NuxtLink>
       <nav class="sh-desktop" :aria-label="l.navigation">
         <template v-for="(item, index) in primary" :key="item.path">
           <details v-if="index === 1" class="sh-disclosure">
@@ -183,9 +185,7 @@ onBeforeUnmount(() => {
   gap: 24px;
 }
 .sh-brand { display: flex; flex-shrink: 0; }
-.sh-brand :deep(.brand) { gap: 9px; font-size: 28px; font-weight: 700; letter-spacing: -.065em; }
-.sh-brand :deep(.brand svg) { width: 30px; height: 34px; }
-.sh-brand :deep(.brand-suffix) { font-weight: 400; }
+.sh-wordmark { display: block; width: 190px; height: auto; }
 .sh-desktop, .sh-tools, .sh-specification { display: flex; align-items: center; }
 .sh-desktop { margin-left: auto; gap: clamp(8px, 1.1vw, 20px); }
 .sh-tools { gap: 16px; }
@@ -270,15 +270,12 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 600px) {
   .sh-inner { width: calc(100% - 32px); gap: 12px; }
-  .sh-brand :deep(.brand) { font-size: 25px; }
+  .sh-wordmark { width: 155px; }
   .sh-tools { gap: 4px; }
   .sh-desktop-cta { display: none; }
   .sh-mobile-nav { grid-template-columns: 1fr; gap: 16px; }
   .sh-mobile-group { border-top: 1px solid var(--line); padding-top: 10px; }
   .sh-language-trigger { gap: 5px; }
   .sh-mobile-panel { padding-inline: 16px; }
-}
-@media (max-width: 390px) {
-  .sh-brand :deep(.brand) { font-size: 23px; }
 }
 </style>
