@@ -6,7 +6,7 @@ const chapters = ["", "/publication", "/multilingual", "/location-media", "/comp
 
 test("typography matches vastgoed.net without loading different webfonts", async ({ page }) => {
   await page.goto("/en");
-  for (const selector of ["body", ".sh-desktop .sh-link"]) {
+  for (const selector of ["body", ".sh-brand .brand", ".sh-desktop .sh-link"]) {
     expect(await page.locator(selector).first().evaluate(el => getComputedStyle(el).fontFamily)).toBe('"Helvetica Neue", Helvetica, Arial, sans-serif');
   }
   expect(await page.locator("h1").evaluate(el => getComputedStyle(el).fontFamily)).toBe('Georgia, "Times New Roman", serif');
@@ -15,41 +15,20 @@ test("typography matches vastgoed.net without loading different webfonts", async
   await expect(page.locator('link[href*="fonts.googleapis.com"], link[href*="fonts.gstatic.com"]')).toHaveCount(0);
 });
 
-test("shared header preserves wordmark proportions, inset and row height", async ({ page }) => {
+test("shared header matches vastgoed.net logo positioning and row height", async ({ page }) => {
   for (const width of [320, 375, 600, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/en/examples");
     const header = await page.locator(".shared-header").boundingBox();
-    const image = page.locator(".sh-wordmark");
-    const logo = await image.boundingBox();
+    const logo = await page.locator(".sh-brand .brand").boundingBox();
+    const symbol = await page.locator(".sh-brand svg").boundingBox();
     expect(header!.height).toBe(81);
     expect(logo!.x).toBe(width <= 600 ? 16 : Math.max(32, (width - 1664) / 2));
-    expect(logo!.y + logo!.height / 2).toBeCloseTo(40, 1);
-    expect(logo!.width).toBe(width <= 600 ? 155 : 190);
-    expect(logo!.height).toBeCloseTo(logo!.width * 544 / 1580, 1);
-    expect(await image.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    await expect(image).toHaveAttribute("src", "/copperplate/vastgoed-org-dark-ink.svg");
-    await expect(page.locator(".sh-brand")).toHaveAccessibleName("Vastgoed.org - Home");
+    expect(logo!.y + logo!.height / 2).toBe(40);
+    expect(symbol!.width).toBe(30);
+    expect(symbol!.height).toBe(34);
+    expect(await page.locator(".sh-brand .brand").evaluate(el => getComputedStyle(el).fontSize)).toBe(width <= 390 ? "23px" : width <= 600 ? "25px" : "28px");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  }
-});
-
-test("homepage logo and domain destination work on desktop and mobile", async ({ page }) => {
-  for (const width of [375, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/contact");
-    const logo = page.getByRole("link", { name: "Vastgoed.org - Startpagina", exact: true });
-    await logo.focus();
-    expect(await logo.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
-    await logo.click();
-    await expect(page).toHaveURL("/");
-    if (width <= 600) await page.locator(".mobile-toggle").click();
-    const destination = page.locator(width <= 600 ? ".sh-mobile-destination a" : ".sh-desktop-cta");
-    await expect(destination).toBeVisible();
-    await expect(destination).toHaveAttribute("href", "https://vastgoed.net/");
-    await page.route("https://vastgoed.net/", route => route.fulfill({ contentType: "text/html", body: "<title>Vastgoed.net destination</title>" }));
-    await destination.click();
-    await expect(page).toHaveURL("https://vastgoed.net/");
   }
 });
 

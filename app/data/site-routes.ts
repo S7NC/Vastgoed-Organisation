@@ -3,7 +3,7 @@ import { sections } from "./sections";
 
 export const siteRoutes = locales.flatMap(({ code }) => {
   const prefix = code === "nl" ? "" : `/${code}`;
-  return [prefix || "/", `${prefix}/contact`, `${prefix}/presskit`, `${prefix}/examples`, ...sections.map(section => `${prefix}/${section.slug}`),
+  return [prefix || "/", `${prefix}/contact`, `${prefix}/examples`, ...sections.map(section => `${prefix}/${section.slug}`),
     `${prefix}/specification`, ...["publication", "multilingual", "location-media", "compatibility"].map(topic => `${prefix}/specification/${topic}`)];
 });
 
