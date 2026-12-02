@@ -3,12 +3,13 @@ import { jurisdictionCodes } from "./publication-rules";
 import type { Condition } from "./publication-types";
 
 export const publicationVersion = "0.2.0-draft";
-export const publicationCategories = ["residential", "commercial", "industrial", "plot", "parking", "mixed-use"] as const;
+export const publicationCategories = ["land", "residential", "commercial", "industrial"] as const;
 export type PublicationCategory = typeof publicationCategories[number];
 export const publicationSubtypes: Record<PublicationCategory, readonly string[]> = {
-  ...originalSubtypes,
-  parking: ["garage-box", "indoor-space", "outdoor-space", "parking-building", "other"],
-  "mixed-use": ["residential-commercial", "industrial-office", "multi-function", "other"],
+  land: [...originalSubtypes.plot.filter(value => value !== "other"), "allotment", "equestrian-land", "garage-box", "indoor-space", "outdoor-space", "parking-building", "other"],
+  residential: [...originalSubtypes.residential],
+  commercial: [...originalSubtypes.commercial.filter(value => value !== "mixed-use" && value !== "other"), "restaurant", "cafe", "showroom", "other"],
+  industrial: [...originalSubtypes.industrial.filter(value => value !== "other"), "cold-storage", "data-centre", "other"],
 };
 export type ClientField = Omit<Field, "categories" | "evidence"> & {
   categories?: readonly PublicationCategory[];
@@ -21,8 +22,18 @@ export type ClientField = Omit<Field, "categories" | "evidence"> & {
   maximum?: string;
   example?: string | string[];
 };
-const housing: PublicationCategory[] = ["residential", "mixed-use"];
-const built: PublicationCategory[] = ["residential", "commercial", "industrial", "parking", "mixed-use"];
+const housing: PublicationCategory[] = ["residential"];
+const built: PublicationCategory[] = [...publicationCategories];
+const parkingSubtypes = ["garage-box", "indoor-space", "outdoor-space", "parking-building"];
+const subtypeConditions: Record<string, Condition> = Object.fromEntries([
+  ...["buildable_area", "maximum_footprint", "building_depth", "maximum_height"].map(key => [key, { field: "subtype", op: "in", value: ["building-land", "industrial-land"] }]),
+  ...["soil_type", "plot_boundary_source", "plot_depth", "utilities", "road_access"].map(key => [key, { field: "subtype", op: "in", value: [...originalSubtypes.plot, "allotment", "equestrian-land"] }]),
+  ...["parking_width", "parking_length", "parking_clearance", "parking_access", "ev_charging"].map(key => [key, { field: "subtype", op: "in", value: parkingSubtypes }]),
+  ...["agricultural_tenancy"].map(key => [key, { field: "subtype", op: "in", value: ["agricultural", "equestrian-land", "allotment"] }]),
+  ...["temperature_min", "temperature_max"].map(key => [key, { field: "subtype", op: "in", value: ["cold-storage"] }]),
+  ...["shared_facilities"].map(key => [key, { field: "subtype", op: "in", value: ["student-room", "service-flat"] }]),
+  ...["hospitality_type", "seating_capacity", "extraction"].map(key => [key, { field: "subtype", op: "in", value: ["hospitality", "restaurant", "cafe", "hotel"] }]),
+] as [string, Condition][]);
 
 // Existing 0.1 keys keep their meaning. New constraints belong to 0.2 authoring,
 // never to acceptance of an older signed event.
@@ -105,18 +116,25 @@ const additionalFields: ClientField[] = [
   { key: "association_plan_date", label: "Long-term maintenance plan date", type: "date", group: "Association" },
   { key: "association_extra_contribution", label: "Approved extraordinary contribution", type: "decimal", group: "Association", unit: "listing currency" },
   { key: "association_restrictions", label: "Co-ownership use/letting restrictions", type: "text", repeat: true, group: "Association" },
-  ...["loading_door_width", "loading_door_height", "shop_ceiling_height"].map(key => ({ key, label: key.replaceAll("_", " "), type: "decimal" as const, group: "Business", unit: "m", categories: ["commercial", "industrial", "mixed-use"] as const })),
+  ...["loading_door_width", "loading_door_height", "shop_ceiling_height"].map(key => ({ key, label: key.replaceAll("_", " "), type: "decimal" as const, group: "Business", unit: "m", categories: ["commercial", "industrial"] as const })),
   { key: "fire_safety", label: "Fire-safety provisions / inspection", type: "text", group: "Business", categories: built },
-  { key: "sprinklers", label: "Sprinkler installation", type: "boolean", group: "Business", categories: ["commercial", "industrial", "mixed-use"] },
-  { key: "business_transfer_included", label: "Operating business included", type: "boolean", group: "Business", categories: ["commercial", "mixed-use"] },
-  { key: "agricultural_tenancy", label: "Agricultural tenancy / pacht rights", type: "text", group: "Plot", categories: ["plot"] },
-  { key: "soil_type", label: "Plot soil type / ground conditions", type: "text", group: "Plot", categories: ["plot"] },
-  { key: "plot_boundary_source", label: "Boundary and area source", type: "text", group: "Plot", categories: ["plot"] },
-  { key: "parking_width", label: "Parking-space width", type: "decimal", group: "Parking", unit: "m", categories: ["parking"] },
-  { key: "parking_length", label: "Parking-space length", type: "decimal", group: "Parking", unit: "m", categories: ["parking"] },
-  { key: "parking_clearance", label: "Vehicle height clearance", type: "decimal", group: "Parking", unit: "m", categories: ["parking"] },
-  { key: "parking_access", label: "Vehicle access / opening conditions", type: "text", group: "Parking", categories: ["parking"] },
+  { key: "sprinklers", label: "Sprinkler installation", type: "boolean", group: "Business", categories: ["commercial", "industrial"] },
+  { key: "business_transfer_included", label: "Operating business included", type: "boolean", group: "Business", categories: ["commercial"] },
+  { key: "agricultural_tenancy", label: "Agricultural tenancy / pacht rights", type: "text", group: "Plot", categories: ["land"] },
+  { key: "soil_type", label: "Plot soil type / ground conditions", type: "text", group: "Plot", categories: ["land"] },
+  { key: "plot_boundary_source", label: "Boundary and area source", type: "text", group: "Plot", categories: ["land"] },
+  { key: "parking_width", label: "Parking-space width", type: "decimal", group: "Parking", unit: "m", categories: ["land"] },
+  { key: "parking_length", label: "Parking-space length", type: "decimal", group: "Parking", unit: "m", categories: ["land"] },
+  { key: "parking_clearance", label: "Vehicle height clearance", type: "decimal", group: "Parking", unit: "m", categories: ["land"] },
+  { key: "parking_access", label: "Vehicle access / opening conditions", type: "text", group: "Parking", categories: ["land"] },
   { key: "ev_charging", label: "EV charging available", type: "boolean", group: "Parking" },
+  ...["temperature_min", "temperature_max"].map(key => ({ key, label: key === "temperature_min" ? "Minimum operating temperature" : "Maximum operating temperature", type: "decimal" as const, group: "Industrial", unit: "degC", minimum: "-273.15", categories: ["industrial"] as const, scope: "building" as const })),
+  { key: "sanitary_facilities", label: "Private/shared sanitary facilities", type: "text", group: "Building", categories: built },
+  { key: "kitchen_facilities", label: "Private/shared kitchen facilities", type: "text", group: "Building", categories: built },
+  { key: "fitout", label: "Included fit-out and exclusions", type: "text", group: "Building", categories: built },
+  { key: "hospitality_type", label: "Hospitality function", type: "select", group: "Business", options: ["restaurant", "cafe", "hotel", "other"], categories: ["commercial"] },
+  { key: "seating_capacity", label: "Illustrative seat count (not licensed capacity)", type: "integer", group: "Business", categories: ["commercial"] },
+  { key: "extraction", label: "Kitchen extraction installation", type: "text", group: "Business", categories: ["commercial"] },
   { key: "completion_expected_on", label: "Expected completion (not a guarantee)", type: "date", group: "Development" },
   { key: "project_units_total", label: "Total project units", type: "integer", group: "Development" },
   { key: "project_units_available", label: "Available project units", type: "integer", group: "Development" },
@@ -127,15 +145,18 @@ const additionalFields: ClientField[] = [
   { key: "mandate_statement", label: "Public authority-to-market statement", type: "text", group: "Contact", requirement: "Do not publish private mandates or infer authority from a Nostr signature" },
 ];
 
-export const clientFields: ClientField[] = [...originalFields.map(({ evidence, ...field }): ClientField => ({
+export const clientFields: ClientField[] = [...originalFields.map(({ evidence, categories, ...field }): ClientField => ({
   ...field,
   sourceIds: evidence === "proposal" ? [] : [evidence],
-  ...(field.categories ? { categories: [...field.categories, "mixed-use"] } : {}),
+  ...(categories ? { categories: categories.map(category => category === "plot" ? "land" : category) } : {}),
   ...(field.key === "category" ? { options: publicationCategories } : {}),
   ...(["solar_panels", "heat_pump", "double_glazing"].includes(field.key) ? { categories: built } : {}),
   ...(field.key === "flood_g_score" ? { scope: "building" } : {}),
+  ...(field.key === "construction_year" ? { categories: built } : {}),
 })), ...additionalFields].map(field => ({
   ...field,
+  ...(["reference_rent", "previous_rent", "previous_rent_paid_on", "individual_meters", "management_mode", "wws_system", "wws_points", "wws_calculated_on", "wws_calculation_url", "maximum_base_rent"].includes(field.key) ? { categories: housing } : {}),
+  ...(subtypeConditions[field.key] ? { appliesWhen: subtypeConditions[field.key] } : {}),
   privacy: "public",
   scope: field.scope ?? (["Energy", "Building", "Residential", "Industrial", "Business", "Amenities", "Areas"].includes(field.group) ? "building" : "listing"),
   minimum: field.minimum ?? (["decimal", "integer"].includes(field.type) ? field.key === "latitude" ? "-90" : field.key === "longitude" ? "-180" : field.key === "floor" ? "-100" : "0" : undefined),
@@ -143,8 +164,9 @@ export const clientFields: ClientField[] = [...originalFields.map(({ evidence, .
   example: field.example ?? (field.repeat ? [field.options?.[0] ?? (field.type === "url" ? "https://example.com/public/details" : "example")] : field.options?.[0] ?? (field.type === "boolean" ? "false" : field.type === "date" ? "2026-12-01" : field.type === "url" ? "https://example.com/public/details" : ["decimal", "integer"].includes(field.type) ? "1" : field.key === "country" ? "BE" : "example")),
 }));
 
-export function applicableFields(context: { category: string; transaction: string; jurisdiction: string }) {
+export function applicableFields(context: { category: string; transaction: string; jurisdiction: string; subtype?: string }) {
   return clientFields.filter(field => (!field.categories || field.categories.includes(context.category as PublicationCategory))
     && (!field.transaction || field.transaction === context.transaction)
-    && (!field.jurisdictions || field.jurisdictions.includes(context.jurisdiction)));
+    && (!field.jurisdictions || field.jurisdictions.includes(context.jurisdiction))
+    && (!context.subtype || !field.appliesWhen || !("field" in field.appliesWhen) || field.appliesWhen.field !== "subtype" || field.appliesWhen.op !== "in" || (field.appliesWhen.value as string[]).includes(context.subtype)));
 }

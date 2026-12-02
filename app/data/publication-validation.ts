@@ -164,17 +164,18 @@ export function validatePublication(input: unknown, options: { asOf: string; sta
     const inherited = Object.fromEntries(Object.entries(facts).filter(([key]) => clientFields.find(field => field.key === key)?.scope === "listing"));
     contexts.push({ path: `${path}.facts`, facts: { ...inherited, ...componentFacts } });
   }
-  if ((facts.category === "mixed-use" || ["project", "portfolio"].includes(String(facts.offered_scope))) && !contexts.length) add("profile-components-required", "components", "Mixed-use, project and portfolio offers require explicit components with separate functions and certificate scopes.");
+  if (["project", "portfolio"].includes(String(facts.offered_scope)) && !contexts.length) add("profile-components-required", "components", "Project and portfolio offers require explicit components with separate functions and certificate scopes.");
   if (facts.has_building === "false" && contexts.some(context => context.facts.has_building === "true")) add("profile-building-scope", "facts.has_building", "The listing cannot declare no building while a component includes one.");
   if (!contexts.length) contexts.push({ path: "facts", facts });
   for (const context of contexts) {
+    if (typeof context.facts.temperature_min === "string" && typeof context.facts.temperature_max === "string" && compareDecimals(context.facts.temperature_min, context.facts.temperature_max) > 0) add("profile-temperature-range", `${context.path}.temperature_max`, "Maximum operating temperature must not be below the minimum.");
     if ((context.facts.energy_label || context.facts.energy_score) && !context.facts.energy_scheme) add("profile-energy-scheme", `${context.path}.energy_scheme`, "Component energy values require their certificate scheme.");
     if (context.facts.full_address_public === "true" && ["street", "house_number", "postal_code", "municipality"].some(key => !context.facts[key])) add("profile-public-address", `${context.path}.full_address_public`, "A full-address declaration requires street, house number, postal code and municipality, plus unit where relevant.");
     if (context.facts.energy_applicability === "required" && !context.facts.energy_valid_until) add("profile-certificate-validity", `${context.path}.energy_valid_until`, "Record and verify certificate validity before claiming publication readiness.", "review");
     if (validAsOf && typeof context.facts.energy_valid_until === "string" && context.facts.energy_valid_until < options.asOf) add("profile-certificate-expired", `${context.path}.energy_valid_until`, "Certificate has expired at the assessment date.");
     for (const field of clientFields) {
       if (context.facts[field.key] === undefined) continue;
-      if (field.categories && !field.categories.includes(String(context.facts.category) as typeof publicationCategories[number]) || field.transaction && field.transaction !== context.facts.transaction || field.jurisdictions && !field.jurisdictions.includes(String(jurisdiction))) add("profile-applicability", `${context.path}.${field.key}`, "Review a field outside its authoring applicability; never silently delete it from an imported event.", "warning");
+      if (field.categories && !field.categories.includes(String(context.facts.category) as typeof publicationCategories[number]) || field.transaction && field.transaction !== context.facts.transaction || field.jurisdictions && !field.jurisdictions.includes(String(jurisdiction)) || field.appliesWhen && evaluateCondition(field.appliesWhen, context.facts) === false) add("profile-applicability", `${context.path}.${field.key}`, "Review a field outside its authoring applicability; never silently delete it from an imported event.", "warning");
     }
   }
   const componentUses = contexts.flatMap(context => Array.isArray(context.facts.building_use) ? context.facts.building_use : []);

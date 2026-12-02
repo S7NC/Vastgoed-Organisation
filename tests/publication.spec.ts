@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { listingExampleBundle } from "../app/data/listing-examples";
 import { parseEventTemplate, toEventTemplate } from "../app/data/publication-codec";
 import { clientFields, publicationCategories, publicationVersion } from "../app/data/publication-fields";
 import { jurisdictionCodes, publicationRules } from "../app/data/publication-rules";
@@ -11,8 +12,18 @@ import type { Condition, PublicationDraft, Stage } from "../app/data/publication
 const asOf = "2026-12-01";
 const assess = (draft: unknown, stages?: Stage[]) => validatePublication(draft, { asOf, stages });
 const diagnostics = (draft: unknown, ruleId: string) => assess(draft).diagnostics.filter(item => item.ruleId === ruleId);
+const componentProject = () => {
+  const draft = samplePublication("BE-VLG", "commercial");
+  draft.facts.offered_scope = "project";
+  draft.facts.building_use = ["office", "residential"];
+  draft.components = [
+    { id: "dwelling", facts: { category: "residential", has_building: "true", building_use: ["residential"], energy_applicability: "not-assessed" } },
+    { id: "office", facts: { category: "commercial", has_building: "true", building_use: ["office"], energy_applicability: "not-assessed" } },
+  ];
+  return draft;
+};
 
-test("the downloadable JSON Schema compiles and validates all 48 exact-string drafts", () => {
+test("the downloadable JSON Schema compiles and validates all 32 exact-string drafts", () => {
   const ajv = new Ajv2020({ strict: false, allErrors: true });
   addFormats(ajv);
   const validate = ajv.compile(publicationSchema);
@@ -33,7 +44,7 @@ test("runtime validation rejects malformed optional values, language aliases and
   alias.language = "he";
   alias.translations = [{ language: "iw", title: "Title", description: "Description" }];
   expect(diagnostics(alias, "profile-translation-conflict")).toHaveLength(1);
-  const parts = samplePublication("BE-VLG", "mixed-use");
+  const parts = componentProject();
   parts.facts.flood_g_score = "A";
   const scores = diagnostics(parts, "vlg-flood-building");
   expect(scores).toHaveLength(2);
@@ -107,11 +118,11 @@ test("every field example obeys its registered value syntax and appears in the s
   }
 });
 
-test("all 48 jurisdiction/category/transaction samples round-trip meaningful exact strings", () => {
+test("all 32 jurisdiction/category/transaction samples round-trip meaningful exact strings", () => {
   const examples = publicationExamples();
   expect(examples.version).toBe(publicationVersion);
-  expect(examples.examples).toHaveLength(48);
-  expect(new Set(examples.examples.map(item => `${item.jurisdiction}/${item.category}/${item.transaction}`)).size).toBe(48);
+  expect(examples.examples).toHaveLength(32);
+  expect(new Set(examples.examples.map(item => `${item.jurisdiction}/${item.category}/${item.transaction}`)).size).toBe(32);
   for (const { draft, event, assessment, jurisdiction } of examples.examples) {
     expect(toEventTemplate(draft)).toEqual(event);
     expect(parseEventTemplate(event)).toEqual({ draft, diagnostics: [], readOnly: false });
@@ -121,7 +132,7 @@ test("all 48 jurisdiction/category/transaction samples round-trip meaningful exa
     expect(assessment.legalCompliance).toBe("not-certified");
     expect(assessment.coverageGaps.length).toBeGreaterThan(0);
   }
-  expect(publicationCategories).toHaveLength(6);
+  expect(publicationCategories).toEqual(["land", "residential", "commercial", "industrial"]);
   expect(jurisdictionCodes).toHaveLength(4);
 });
 
@@ -179,7 +190,7 @@ test("Flemish flood rules distinguish 12/108/109 months, unknown duration, and b
       if (!months) expect(flood.every(item => item.message.startsWith("Applicability unresolved:"))).toBe(true);
     }
   }
-  const plot = samplePublication("BE-VLG", "plot");
+  const plot = samplePublication("BE-VLG", "land");
   expect(diagnostics(plot, "vlg-flood-building")).toEqual([]);
   expect(assess(plot).checkedRuleIds).not.toContain("vlg-flood-building@facts");
   delete plot.facts.flood_p_score;
@@ -269,7 +280,7 @@ test("prices stay exact, on-request omits rather than fabricates zero, and round
     expect(diagnostics(draft, "profile-rate-total")).toHaveLength(1);
   }
   expect(multiplyRounded("0.00000001", "3", 8)).toBe("0.00000003");
-  const draft = samplePublication("NL", "plot");
+  const draft = samplePublication("NL", "land");
   delete draft.price;
   delete draft.facts.price_basis;
   draft.facts.price_mode = "on-request";
@@ -386,6 +397,7 @@ test("download endpoints expose the current version, complete counts and matchin
     ["publication.json", publicationContract()],
     ["publication.schema.json", publicationSchema],
     ["publication-examples.json", publicationExamples()],
+    ["listing-examples.json", listingExampleBundle()],
   ] as const) {
     const response = await request.get(`/specification/${path}`);
     expect(response.ok(), path).toBe(true);

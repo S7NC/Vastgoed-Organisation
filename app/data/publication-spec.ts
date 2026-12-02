@@ -33,6 +33,7 @@ const factProperties = Object.fromEntries(clientFields.map(field => {
     description: `${field.label}${field.unit ? `; ${field.unit}` : ""}. ${field.requirement ?? "Optional unless a conditional rule requires it."}`,
     ...(field.minimum !== undefined ? { "x-minimumDecimal": field.minimum } : {}),
     ...(field.maximum !== undefined ? { "x-maximumDecimal": field.maximum } : {}),
+    ...(field.appliesWhen ? { "x-appliesWhen": field.appliesWhen } : {}),
   };
   return [field.key, field.repeat ? { type: "array", minItems: 1, uniqueItems: true, items: scalar } : scalar];
 }));
@@ -60,14 +61,13 @@ export const publicationSchema = {
   allOf: [
     { if: { properties: { facts: { properties: { jurisdiction: { const: "NL" } }, required: ["jurisdiction"] } } }, then: { properties: { facts: { properties: { country: { const: "NL" } } } } } },
     { if: { properties: { facts: { properties: { jurisdiction: { enum: ["BE-VLG", "BE-BRU", "BE-WAL"] } }, required: ["jurisdiction"] } } }, then: { properties: { facts: { properties: { country: { const: "BE" } } } } } },
-    { if: { properties: { facts: { properties: { category: { const: "mixed-use" } }, required: ["category"] } } }, then: { required: ["components"] } },
     { if: { properties: { facts: { properties: { offered_scope: { enum: ["project", "portfolio"] } }, required: ["offered_scope"] } } }, then: { required: ["components"] } },
   ],
 };
 
 export function samplePublication(jurisdiction: Jurisdiction = "BE-VLG", category: PublicationCategory = "residential", transaction: "sale" | "rent" = "sale"): PublicationDraft {
-  const hasBuilding = category !== "plot";
-  const buildingUse = category === "residential" ? "residential" : category === "commercial" ? "office" : category === "parking" ? "parking" : "industrial";
+  const hasBuilding = category !== "land";
+  const buildingUse = category === "residential" ? "residential" : category === "commercial" ? "office" : "industrial";
   const title = `Illustrative ${category} offer (${jurisdiction})`;
   const facts: PublicationDraft["facts"] = {
     category, subtype: publicationSubtypes[category][0]!, transaction,
@@ -75,10 +75,10 @@ export function samplePublication(jurisdiction: Jurisdiction = "BE-VLG", categor
     has_building: String(hasBuilding), offered_scope: "unit", price_basis: "total",
     municipality: jurisdiction === "NL" ? "Utrecht" : jurisdiction === "BE-BRU" ? "Brussels" : jurisdiction === "BE-WAL" ? "Namur" : "Genk",
     full_address_public: "false", location_precision: "municipality",
-    ...(hasBuilding ? { building_use: [buildingUse], energy_applicability: category === "industrial" || category === "parking" ? "not-assessed" : "required", energy_scheme: jurisdiction === "NL" ? "NL-energylabel" : jurisdiction === "BE-BRU" ? "BE-BRU-PEB" : jurisdiction === "BE-WAL" ? "BE-WAL-PEB" : "BE-VLG-EPC", energy_label: "B", energy_score: "100", energy_reference: "EXAMPLE-NOT-A-CERTIFICATE", energy_issued_on: "2026-01-01", energy_valid_until: "2036-01-01", construction_year: "1990" } : { plot_area: "1000" }),
+    ...(hasBuilding ? { building_use: [buildingUse], energy_applicability: category === "industrial" ? "not-assessed" : "required", energy_scheme: jurisdiction === "NL" ? "NL-energylabel" : jurisdiction === "BE-BRU" ? "BE-BRU-PEB" : jurisdiction === "BE-WAL" ? "BE-WAL-PEB" : "BE-VLG-EPC", energy_label: "B", energy_score: "100", energy_reference: "EXAMPLE-NOT-A-CERTIFICATE", energy_issued_on: "2026-01-01", energy_valid_until: "2036-01-01", construction_year: "1990" } : { plot_area: "1000" }),
     ...(jurisdiction === "BE-WAL" ? { permit_advertised: "false", ...(hasBuilding ? { energy_total_consumption: "10000" } : {}) } : {}),
     ...(jurisdiction === "BE-VLG" && transaction === "sale" ? { flood_p_score: "A", ...(hasBuilding ? { flood_g_score: "A" } : {}), designated_flood_area: "false", designated_riparian_zone: "false", planning_extract_status: "requested", planning_requested_on: "2026-12-01" } : {}),
-    ...(transaction === "rent" ? { lease_months: "12", minimum_lease_months: "12", lease_type: "example-needs-review", deposit: "3000", base_rent_excludes_charges: "true", common_charges_basis: "none", private_charges_basis: "none", charges_basis: "none", charges_details: "Illustration: no additional charges", charges_allocation: "Not applicable: no shared charges", individual_meters: "Requires publisher verification", management_mode: "Requires publisher verification", reference_rent: "1500", habitable_area: "100" } : {}),
+    ...(transaction === "rent" ? { lease_months: "12", minimum_lease_months: "12", lease_type: "example-needs-review", deposit: "3000", base_rent_excludes_charges: "true", common_charges_basis: "none", private_charges_basis: "none", charges_basis: "none", charges_details: "Illustration: no additional charges", charges_allocation: "Not applicable: no shared charges", ...(category === "residential" ? { individual_meters: "Requires publisher verification", management_mode: "Requires publisher verification", reference_rent: "1500", habitable_area: "100" } : {}) } : {}),
   };
   const draft: PublicationDraft = {
     version: publicationVersion, kind: 30402, identifier: `example-${jurisdiction.toLowerCase()}-${category}-${transaction}`,
@@ -89,14 +89,6 @@ export function samplePublication(jurisdiction: Jurisdiction = "BE-VLG", categor
     facts,
     translations: [{ language: "nl-BE", title: "Voorbeeldadvertentie", summary: "Geen echt aanbod", description: "## Voorbeeldadvertentie\n\nDit is een voorbeeld, geen echt aanbod. Controleer alle gegevens en publicatieverplichtingen." }, { language: "fr-BE", title: "Annonce illustrative", summary: "Pas une offre réelle", description: "## Annonce illustrative\n\nCeci est un exemple, pas une offre réelle. Vérifiez toutes les données et obligations de publication." }],
   };
-  if (category === "mixed-use") {
-    // Components never inherit each other's certificates or exemption assessment.
-    draft.components = [
-      { id: "dwelling", facts: { category: "residential", has_building: "true", building_use: ["residential"], energy_applicability: "not-assessed" } },
-      { id: "office", facts: { category: "commercial", has_building: "true", building_use: ["office"], energy_applicability: "not-assessed" } },
-    ];
-    for (const key of ["energy_scheme", "energy_label", "energy_score", "energy_reference", "energy_issued_on", "energy_valid_until", "energy_total_consumption", "building_use"]) delete draft.facts[key];
-  }
   return draft;
 }
 
@@ -105,6 +97,7 @@ export function publicationContract() {
     version: publicationVersion, status: "Independent optional draft; not an accepted NIP or legal certification", verifiedOn: "2026-12-01",
     previousVersion: { version: "0.1.0-draft", registry: "/specification/registry.json", document: "/specification/property-profile.md", note: "Existing keys/tags remain readable. Components and strict authoring rules require explicit 0.2 handling; never silently upgrade signed events." },
     categories: publicationCategories, subtypes: publicationSubtypes, jurisdictions: jurisdictionCodes, discoveryTag: ["t", "real-estate"],
+    taxonomy: { revisedOn: "2026-12-01", note: "Unreleased 0.2 authoring taxonomy: choose one primary category. Land includes parking and garages; retain secondary functions in building_use and scope separate units/certificates with components. No mixed-use authoring category. The 0.1 registry is unchanged." },
     standardInputs,
     fields: clientFields.map(field => ({ ...field, wire: ["vastgoed", field.key, "<string value>"], componentWire: ["vastgoed-component", "<stable component id>", field.key, "<string value>"], inputControl: field.type === "boolean" ? "tri-state" : field.type === "select" ? field.repeat ? "multi-select" : "select" : field.type === "decimal" || field.type === "integer" ? "decimal-text" : field.type,
       ruleIds: publicationRules.filter(rule => rule.fields.includes(field.key)).map(rule => rule.id),
@@ -118,7 +111,7 @@ export function publicationContract() {
 }
 
 export function publicationExamples() {
-  return { version: publicationVersion, notice: "48 fictional authoring drafts and unsigned event templates. Review diagnostics are deliberate. Never publish these as real offers or claim legal clearance.",
+  return { version: publicationVersion, notice: "32 fictional authoring drafts and unsigned event templates. Review diagnostics are deliberate. Never publish these as real offers or claim legal clearance.",
     examples: jurisdictionCodes.flatMap(jurisdiction => publicationCategories.flatMap(category => (["sale", "rent"] as const).map(transaction => {
       const draft = samplePublication(jurisdiction, category, transaction);
       return { jurisdiction, category, transaction, draft, event: toEventTemplate(draft), assessment: validatePublication(draft, { asOf: "2026-12-01" }) };
