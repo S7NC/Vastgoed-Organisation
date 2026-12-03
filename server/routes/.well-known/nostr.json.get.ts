@@ -1,5 +1,5 @@
 export default defineEventHandler(() => ({
   names: {
-    vastgoed: "6760b43f2d80eb2fd7bd94a2bd0bcc8bb67169fec8f119b841952015d49194ee",
+    nostr: "6760b43f2d80eb2fd7bd94a2bd0bcc8bb67169fec8f119b841952015d49194ee",
   },
 }));
