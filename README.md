@@ -24,6 +24,8 @@ npm run build
 
 Run the production server with `node .output/server/index.mjs`. For static hosting, run `npm run generate` and deploy `.output/public`. All four language routes are prerendered.
 
+The NIP-05 identity `vastgoed@vastgoed.org` is published at `/.well-known/nostr.json`. For static hosting, ensure the host serves the `.well-known` directory and adds `Access-Control-Allow-Origin: *` to this endpoint; the Nuxt server sets this header automatically.
+
 ## Content
 
 - Dutch `/`, English `/en`, French `/fr`, German `/de`.

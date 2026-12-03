@@ -12,7 +12,12 @@ export default defineNuxtConfig({
       ],
     },
   },
+  routeRules: {
+    "/.well-known/nostr.json": {
+      headers: { "Access-Control-Allow-Origin": "*" },
+    },
+  },
   nitro: {
-    prerender: { routes: [...siteRoutes, ...specificationDownloads, "/sitemap.xml"] },
+    prerender: { routes: [...siteRoutes, ...specificationDownloads, "/sitemap.xml", "/.well-known/nostr.json"] },
   },
 });
